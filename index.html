@@ -124,7 +124,7 @@ textarea{display:none;width:100%;font:inherit;font-size:16px;padding:6px;border:
 @keyframes rise{from{opacity:0;transform:translateY(.25em);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
 .w.ok{color:var(--ink)}
 .w.pre{color:var(--muted)}
-.w.unk,.w.fgd{cursor:pointer}
+.w.unk,.w.err,.w.skip,.w.miss,.w.fix,.w.hint,.w.help,.w.fgd{cursor:pointer}
 #fgPop{position:fixed;z-index:60;background:var(--paper);border:1px solid var(--muted);border-radius:10px;padding:6px;display:flex;gap:6px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #fgPop button{font:600 15px "Noto Naskh Arabic",sans-serif;padding:8px 12px;border-radius:8px;border:0;color:#fff}
 .w.unk{color:var(--ink);text-decoration:underline dotted var(--muted);text-underline-offset:6px}
@@ -465,7 +465,7 @@ function isLocal(p){if(p<0||p>=G.length)return false;const row=Q.a[GP[p][0]];ret
 function locate(q,loc){const votes=new Map();if(loc)localSet();
  q.forEach((t,i)=>{const l=IDX.get(t);if(!l||(!loc&&l.length>2500))return;for(const p of l){const s=p-i;if(loc&&!isLocal(Math.max(0,s))&&!isLocal(p))continue;votes.set(s,(votes.get(s)||0)+1)}});
  const cand=[...votes.entries()].sort((a,b)=>b[1]-a[1]).slice(0,40);
- const res=cand.map(([s])=>{let j=Math.max(0,s),m=0,last=-1,first=-1;for(const t of q){let f=-1;for(let k=j;k<Math.min(G.length,j+3);k++)if(same(t,G[k])){f=k;break}if(f>=0){m++;if(first<0)first=f;last=f;j=f+1}}return{m,first,last}}).filter(r=>r.m);
+ const res=cand.map(([s])=>{let j=Math.max(0,s),m=0,last=-1,first=-1;for(const t of q){let f=-1;for(let k=j;k<Math.min(G.length,j+3);k++)if(same(t,G[k])){f=k;break}if(f>=0){m++;if(first<0)first=f;last=f;j=f+1}else if(first<0)j++/* words said before the matching part (a command, a misheard word): move on with them, as the vote did */}return{m,first,last}}).filter(r=>r.m);
  res.sort((a,b)=>b.m-a.m);const best=res[0];if(!best)return null;
  /* how many different places your last three words fit, word for word (look-alike verses part ways here) */
  const tl=q.slice(-3),tails=new Set(res.filter(r=>r.last>=2&&tl.every((t,k)=>same(t,G[r.last-2+k]))).map(r=>r.last));
@@ -905,12 +905,13 @@ function heardView(on){$("heard").classList.toggle("off",!on);$("heardBtn").text
 let FORGIVE=(()=>{try{const v=localStorage.getItem("tilawa-forgive");if(v!=null)return v==="1"}catch(e){}return !/Chrome\//.test(navigator.userAgent)})();
 function fgView(){$("fgBtn").textContent=FORGIVE?"التسامح مع أخطاء السماع: مُفعَّل":"التسامح مع أخطاء السماع: مُطفأ"}fgView();
 $("fgBtn").onclick=()=>{FORGIVE=!FORGIVE;try{localStorage.setItem("tilawa-forgive",FORGIVE?"1":"0")}catch(e){}fgView()};
+const MARKS=new Set(["unk","err","skip","miss","fix","hint","help"]);
 function fgClose(){const o=$("fgPop");if(o)o.remove()}
-$("text").addEventListener("click",ev=>{const e=ev.target.closest(".w");if(!e)return;const i=+e.id.slice(1);if(!st[i]||!(st[i].s==="unk"||st[i].fg))return;ev.stopPropagation();fgClose();
+$("text").addEventListener("click",ev=>{const e=ev.target.closest(".w");if(!e)return;const i=+e.id.slice(1);/* a dotted, yellow or red word: tap to make it yellow or red yourself */if(!st[i]||!(MARKS.has(st[i].s)||st[i].fg))return;ev.stopPropagation();fgClose();if(st[i].o0==null)st[i].o0=st[i].s;
  const b=document.createElement("div");b.id="fgPop";
- b.innerHTML=`<button data-s="fix" style="background:var(--fix)">أصفر</button><button data-s="err" style="background:var(--bad)">أحمر</button>${st[i].fg?`<button data-s="unk" style="background:var(--muted)">كما كان</button>`:""}`;
+ b.innerHTML=`<button data-s="fix" style="background:var(--fix)">أصفر</button><button data-s="err" style="background:var(--bad)">أحمر</button>${st[i].fg?`<button data-s="${st[i].o0}" style="background:var(--muted)">كما كان</button>`:""}`;
  document.body.appendChild(b);const r=e.getBoundingClientRect();b.style.top=Math.max(4,r.top-b.offsetHeight-6)+"px";b.style.left=Math.max(4,Math.min(innerWidth-b.offsetWidth-4,r.left+r.width/2-b.offsetWidth/2))+"px";
- b.onclick=x=>{x.stopPropagation();const k=x.target.dataset.s;if(!k)return;st[i].s=k;st[i].fg=k!=="unk";if(k==="err")note("err",i);const el=$("w"+i);if(el)el.className=`w ${k}${st[i].fg?" fgd":""}${i===cur?" cur":""}`;fgClose()}});
+ b.onclick=x=>{x.stopPropagation();const k=x.target.dataset.s;if(!k)return;st[i].s=k;st[i].fg=k!==st[i].o0;if(k==="err"&&st[i].o0!=="err")note("err",i);const el=$("w"+i);if(el)el.className=`w ${k}${st[i].fg?" fgd":""}${i===cur?" cur":""}`;fgClose()}});
 document.addEventListener("click",e=>{if(!e.target.closest("#fgPop"))fgClose()},true);document.addEventListener("scroll",fgClose,true);
 $("heardBtn").onclick=()=>{const on=$("heard").classList.contains("off");heardView(on);if(on)$("heard").scrollIntoView({block:"center",behavior:"smooth"})};
 try{heardView(!!localStorage.getItem("tilawa-heard"))}catch(e){heardView(false)}
