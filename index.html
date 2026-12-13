@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="التسميع">
+<meta name="theme-color" content="#0f5c45">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>تسميع القرآن</title>
+<meta name="claude:search" content="A Quran memorization checker: the mushaf page is hidden and each word appears as you recite it from memory, with mistakes marked. It includes spaced-repetition review of mushaf pages, a reading log, and a hands-free mode that can play a verse in a reciter's voice. Similar to a tasmi' or hifz revision app.">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, reverent, focused — a mushaf on the desk, nothing else
+   IDEA: a Madinah-mushaf page whose words light up as they are recited
+   PICTURE: the framed page itself, large, under a modest title
+   COLOUR and TYPE: paper white, deep green frame, gold ornament; Amiri Quran for the text, Noto Naskh for controls
+   LAYOUT: sticky controls on top, the page centred below, summary under it */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef1ec,#0e1512);--paper:light-dark(#fffdf7,#18201b);--ink:light-dark(#1d1b16,#ece6d6);
+--muted:light-dark(#6f7268,#9aa294);--line:light-dark(#d9ddd2,#2c3a32);--frame:light-dark(#1f5a43,#5fae8a);
+--gold:light-dark(#a8822e,#d8b562);--ok:light-dark(#1f7a4a,#7fd3a1);--bad:light-dark(#b8322a,#f2877e);
+--badbg:light-dark(#fde8e5,#3a1f1c);--fix:light-dark(#b06a00,#f0b25c);--hid:light-dark(#e4e7df,#26302a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Naskh Arabic",Amiri,serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:14px 12px 60px}
+h1{font:700 clamp(26px,4vw,34px)/1.1 Amiri,serif;color:var(--frame);text-align:center;margin:6px 0 2px}
+.sub{text-align:center;color:var(--muted);font-size:14px;margin:0 0 10px}
+.ctl{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 6px;border-bottom:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
+.btn{font:inherit;font-size:15px;min-height:44px;padding:6px 16px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.btn.pri{background:var(--frame);border-color:var(--frame);color:var(--paper)}
+.btn.rec{background:var(--bad);border-color:var(--bad);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.7}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{font:inherit;font-size:14px;min-height:44px;padding:4px 12px;border:0;background:var(--paper);color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--gold);color:#fff}
+/* header, drawer */
+.where{display:flex;gap:6px;align-items:center;justify-content:center;margin-bottom:6px}
+.btn.pick{flex:1 1 auto;max-width:460px;font-weight:600;background:var(--paper);border-color:color-mix(in srgb,var(--gold) 55%,var(--line));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.btn.pick .caret{color:var(--gold);font-size:12px}
+.btn.nav{min-width:44px;padding:6px 10px;font-size:18px;line-height:1}
+.dbg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}.dbg[hidden]{display:none}
+.drw{background:var(--bg);color:var(--ink);width:100%;max-width:760px;max-height:82vh;overflow:auto;border-radius:18px 18px 0 0;padding:12px 14px 22px;box-shadow:0 -10px 30px rgba(0,0,0,.3);animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
+.dhead{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-12px;background:var(--bg);padding:4px 0 8px;z-index:1}.dhead b{font:700 20px Amiri,serif;color:var(--frame)}
+#dInfo p{margin:8px 0;font-size:15px;line-height:1.8}
+/* link line */
+.linkbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 2px;padding-top:8px;border-top:1.5px dashed color-mix(in srgb,var(--mgold) 60%,transparent);font:600 14px "Noto Naskh Arabic",serif;color:var(--mnum)}
+.linkbar .btn{min-height:34px;padding:2px 12px;font-size:13px}
+.ln.link{opacity:.95;background:color-mix(in srgb,var(--mgold) 8%,transparent);border-radius:8px;padding:0 6px}
+/* reading log */
+.logday{border-bottom:1px solid var(--line);padding:8px 0}.logday .lh{display:flex;justify-content:space-between;gap:8px;font-weight:600}.logday .lh small{font-weight:400;color:var(--muted)}
+.logday .lp{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.logday .lp span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--ink)}
+.logday .lp span.g1{border-color:var(--g1)}.logday .lp span.g2{border-color:var(--g2)}.logday .lp span.g3{border-color:var(--g3)}.logday .lp span.g4{border-color:var(--g4)}
+.logstats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 10px}.logstats div{background:color-mix(in srgb,var(--gold) 8%,var(--paper));border:1px solid var(--line);border-radius:10px;padding:6px;text-align:center;font-size:12px;color:var(--muted)}.logstats b{display:block;font:700 20px Amiri,serif;color:var(--ink)}
+/* spaced repetition */
+.revbar{display:none;max-width:720px;margin:10px auto 0;text-align:center;font-size:14px;color:var(--muted)}
+.btn.today.has{border-color:var(--gold)}.btn .cnt{display:inline-block;min-width:1.5em;margin-inline-start:6px;padding:0 6px;border-radius:999px;background:var(--gold);color:#fff;font-size:13px}
+.srs{max-width:720px;margin:16px auto 0;background:var(--paper);border:1px solid color-mix(in srgb,var(--gold) 45%,var(--line));border-radius:16px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+.srs>summary{list-style:none;cursor:pointer;position:relative;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px 48px;min-height:56px}
+.srs>summary::-webkit-details-marker{display:none}
+.srs>summary .t{font:700 21px/1.3 Amiri,serif;color:var(--ink)}.srs>summary .t small{display:block;font:14px "Noto Naskh Arabic",serif;color:var(--muted);margin-top:2px}
+.srs>summary .chev{position:absolute;inset-inline-end:18px;top:50%;margin-top:-.6em;font-size:22px;line-height:1.2;color:var(--gold);transition:transform .2s}.srs[open]>summary .chev{transform:rotate(180deg)}
+.srs[open]>summary{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--gold) 7%,var(--paper))}
+.srs .inner{padding:6px 18px 18px}
+.srs h4{margin:16px 0 6px;font:700 18px Amiri,serif;color:var(--ink);border-inline-start:3px solid var(--gold);padding-inline-start:8px}
+.brush button{font:inherit;font-size:14px;min-height:40px;padding:2px 14px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}.brush button.on{border-color:var(--gold);background:var(--gold);color:#fff}
+.mg{margin:8px 0}.mg .st{display:flex;justify-content:space-between;align-items:center;font-weight:600;color:var(--frame)}.mg .st button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:2px 10px;cursor:pointer;min-height:32px}
+/* page actions */.pop{position:fixed;z-index:60;width:min(300px,calc(100vw - 16px));background:var(--paper);border:1px solid color-mix(in srgb,var(--gold) 55%,var(--line));border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:10px;min-width:220px}
+.pop .pt{font-weight:600;margin-bottom:6px;text-align:center}.pop .pt small{display:block;font-weight:400;color:var(--muted)}
+.pop .opts{display:grid;grid-template-columns:1fr;gap:6px}.pop .opts.g4{grid-template-columns:repeat(4,1fr)}.pop .opts.g3{grid-template-columns:repeat(3,1fr)}.pop .lab{font-size:12px;color:var(--muted);margin:8px 0 4px}.pop .opts+.opts{margin-top:6px}.pop .opts button{font:inherit;font-size:14px;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+.pop .opts .o1{border-color:var(--g1)}.pop .opts .o2{border-color:var(--g2)}.pop .opts .o3{border-color:var(--g3)}.pop .opts .o4{border-color:var(--g4)}.pop .opts button.cur{background:color-mix(in srgb,var(--gold) 22%,var(--paper));font-weight:600}
+.pop .rm{grid-column:1/-1;color:var(--bad)!important;border-color:color-mix(in srgb,var(--bad) 50%,var(--line))!important}.pop .rm.warn{background:var(--bad)!important;color:#fff!important}
+.mc.dim{opacity:.22}.brush button .n{font-size:12px;opacity:.8;margin-inline-start:4px}
+.sardb{min-height:32px;padding:2px 12px;font-size:13px;margin-inline-start:8px}
+.mg .st button.warn{background:var(--bad);border-color:var(--bad);color:#fff}
+.mg .cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:5px;margin-top:5px}
+.mc{position:relative;font:inherit;font-size:13px;min-height:42px;border-radius:9px;border:1px solid var(--line);background:var(--paper);color:var(--muted);cursor:pointer;line-height:1.2;padding:2px}
+.mc small{display:block;font-size:11px}.mc .jp{display:block;font-size:17px;font-weight:700;color:var(--ink)}.mc .mp{position:absolute;top:2px;right:5px;font-size:9px;opacity:.6}.mc.m5{box-shadow:inset 0 0 0 2px var(--gold)}.pick.m5{border:2px solid var(--gold);color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent);font-weight:700}.mc.m5 .jp{color:var(--gold)}:root{--g1:#d64541;--g2:#e07b2a;--g3:#3fa66b;--g4:#3a7bd5}
+.mc.l1{background:color-mix(in srgb,var(--g1) 36%,var(--paper));border-color:var(--g1);color:var(--ink)}.mc.l2{background:color-mix(in srgb,var(--g2) 36%,var(--paper));border-color:var(--g2);color:var(--ink)}.mc.l3{background:color-mix(in srgb,var(--g3) 36%,var(--paper));border-color:var(--g3);color:var(--ink)}.mc.l4{background:color-mix(in srgb,var(--g4) 36%,var(--paper));border-color:var(--g4);color:var(--ink)}
+.mc.due::after,.pg.due::after{content:"";position:absolute;top:4px;left:4px;width:7px;height:7px;border-radius:50%;background:var(--bad)}.pg{position:relative}
+.key{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-top:6px}.key i{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:middle}.k1{background:var(--g1)}.k2{background:var(--g2)}.k3{background:var(--g3)}.k4{background:var(--g4)}.kd{background:var(--bad);border-radius:50%!important}
+.due-row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.due-row .wk{color:var(--muted);font-size:13px}
+.gr{display:inline-flex;gap:4px;margin-inline-start:8px;flex-wrap:wrap}.gr button{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--paper);color:var(--muted);border-radius:999px;padding:1px 9px;cursor:pointer}.gr button.on{color:#fff;border-color:transparent}.gr button.on.g1{background:var(--g1)}.gr button.on.g2{background:var(--g2)}.gr button.on.g3{background:var(--g3)}.gr button.on.g4{background:var(--g4)}
+.bottom{max-width:720px;margin:12px auto 0}.bottom .prog{display:none}#msg:empty{display:none}#msg{margin:8px 0}
+.heard.off{display:none}
+.heard{min-height:2.2em;text-align:center;background:var(--paper);border:1px dashed var(--line);border-radius:12px;padding:6px 10px;color:var(--muted);margin:6px 0 4px;font-size:15px}
+.prog{height:6px;background:var(--line);border-radius:6px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--frame);transition:width .3s}
+#msg{font-size:14px;color:var(--muted);text-align:center;margin:4px 0}
+textarea{display:none;width:100%;font:inherit;font-size:16px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:inherit;margin-top:4px}
+.page{position:relative;margin:14px auto 0;max-width:720px;padding:14px;background:var(--tile);background-size:22px 22px;border:2px solid var(--mgold);outline:1px solid var(--mgold);outline-offset:3px;border-radius:4px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.page::before,.page::after,.sheet::before,.sheet::after{content:"";position:absolute;width:44px;height:44px;background:var(--corner) center/contain no-repeat;z-index:2;pointer-events:none}
+.page::before{top:-7px;right:-7px}.page::after{top:-7px;left:-7px}.sheet::before{bottom:-21px;right:-21px}.sheet::after{bottom:-21px;left:-21px}
+.sheet{position:relative;background:var(--paper);border:2px solid var(--mgold);box-shadow:inset 0 0 0 4px var(--paper),inset 0 0 0 5px color-mix(in srgb,var(--mgold) 70%,transparent);padding:16px clamp(12px,3.6vw,30px) 14px}
+.phead{display:flex;justify-content:space-between;font:700 15px Amiri,serif;color:var(--mnum);margin-bottom:8px}.phead span{border-bottom:1.5px solid var(--mgold);padding:0 10px 1px}#netbar{position:sticky;top:0;z-index:50;background:#8a5a00;color:#fff;font:600 14px system-ui;padding:8px 12px;text-align:center}#netbar[hidden]{display:none}#pjp{border:1.5px solid var(--mgold);border-radius:999px;padding:0 14px;display:flex;align-items:baseline;gap:5px;align-self:center}#pjp b{font-size:24px;line-height:1.2}#pjp small{font-size:12px;opacity:.75}#pjp.m5{border:2px solid var(--gold);color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent)}.phead{align-items:center}
+/* page skins */
+.sk-blue{--tile:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22%231d3a66%22%2F%3E%20%3Cpath%20d%3D%22M12%203%20L21%2012%20L12%2021%20L3%2012Z%22%20fill%3D%22none%22%20stroke%3D%22%23c9a24a%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M12%208%20L16%2012%20L12%2016%20L8%2012Z%22%20fill%3D%22%23c9a24a%22%2F%3E%20%3Ccircle%20cx%3D%220%22%20cy%3D%220%22%20r%3D%222.4%22%20fill%3D%22%23c9a24a%22%2F%3E%3Ccircle%20cx%3D%220%22%20cy%3D%2224%22%20r%3D%222.4%22%20fill%3D%22%23c9a24a%22%2F%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%220%22%20r%3D%222.4%22%20fill%3D%22%23c9a24a%22%2F%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2224%22%20r%3D%222.4%22%20fill%3D%22%23c9a24a%22%2F%3E%3C%2Fsvg%3E");--corner:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2060%2060%22%3E%3Cg%20transform%3D%22translate%2830%2030%29%22%3E%20%3Cg%20fill%3D%22%23fbf6e8%22%20stroke%3D%22%23c9a24a%22%20stroke-width%3D%221.6%22%3E%3Cellipse%20rx%3D%227%22%20ry%3D%2222%22%20transform%3D%22rotate%280%29%22%2F%3E%3Cellipse%20rx%3D%227%22%20ry%3D%2222%22%20transform%3D%22rotate%2830%29%22%2F%3E%3Cellipse%20rx%3D%227%22%20ry%3D%2222%22%20transform%3D%22rotate%2860%29%22%2F%3E%3Cellipse%20rx%3D%227%22%20ry%3D%2222%22%20transform%3D%22rotate%2890%29%22%2F%3E%3Cellipse%20rx%3D%227%22%20ry%3D%2222%22%20transform%3D%22rotate%28120%29%22%2F%3E%3Cellipse%20rx%3D%227%22%20ry%3D%2222%22%20transform%3D%22rotate%28150%29%22%2F%3E%3C%2Fg%3E%20%3Ccircle%20r%3D%2211%22%20fill%3D%22%231d3a66%22%20stroke%3D%22%23c9a24a%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20r%3D%225%22%20fill%3D%22%23c9a24a%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");--cart:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%2048%22%20preserveAspectRatio%3D%22none%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22398%22%20height%3D%2246%22%20fill%3D%22%231d3a66%22%20stroke%3D%22%23c9a24a%22%20stroke-width%3D%222%22%2F%3E%20%3Cpath%20d%3D%22M40%206%20H360%20L392%2024%20L360%2042%20H40%20L8%2024Z%22%20fill%3D%22%23fbf6e8%22%20stroke%3D%22%23c9a24a%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M48%2010%20H352%20L378%2024%20L352%2038%20H48%20L22%2024Z%22%20fill%3D%22none%22%20stroke%3D%22%23c9a24a%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E");--mgold:#c9a24a;--mnum:light-dark(#1d3a66,#e3c88f);--sura:#1d3a66}
+.sk-gold{--tile:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22%23e8d9b8%22%2F%3E%20%3Cpath%20d%3D%22M12%203%20L21%2012%20L12%2021%20L3%2012Z%22%20fill%3D%22none%22%20stroke%3D%22%23b8912f%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M12%208%20L16%2012%20L12%2016%20L8%2012Z%22%20fill%3D%22%23b8912f%22%2F%3E%20%3Ccircle%20cx%3D%220%22%20cy%3D%220%22%20r%3D%222.4%22%20fill%3D%22rgba%28138%2C106%2C58%2C.55%29%22%2F%3E%3Ccircle%20cx%3D%220%22%20cy%3D%2224%22%20r%3D%222.4%22%20fill%3D%22rgba%28138%2C106%2C58%2C.55%29%22%2F%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%220%22%20r%3D%222.4%22%20fill%3D%22rgba%28138%2C106%2C58%2C.55%29%22%2F%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2224%22%20r%3D%222.4%22%20fill%3D%22rgba%28138%2C106%2C58%2C.55%29%22%2F%3E%3C%2Fsvg%3E");--corner:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2060%2060%22%3E%3Cg%20transform%3D%22translate%2830%2030%29%22%3E%20%3Cg%20fill%3D%22%23fbf6e8%22%20stroke%3D%22%23b8912f%22%20stroke-width%3D%221.6%22%3E%3Cellipse%20rx%3D%227%22%20ry%3D%2222%22%20transform%3D%22rotate%280%29%22%2F%3E%3Cellipse%20rx%3D%227%22%20ry%3D%2222%22%20transform%3D%22rotate%2830%29%22%2F%3E%3Cellipse%20rx%3D%227%22%20ry%3D%2222%22%20transform%3D%22rotate%2860%29%22%2F%3E%3Cellipse%20rx%3D%227%22%20ry%3D%2222%22%20transform%3D%22rotate%2890%29%22%2F%3E%3Cellipse%20rx%3D%227%22%20ry%3D%2222%22%20transform%3D%22rotate%28120%29%22%2F%3E%3Cellipse%20rx%3D%227%22%20ry%3D%2222%22%20transform%3D%22rotate%28150%29%22%2F%3E%3C%2Fg%3E%20%3Ccircle%20r%3D%2211%22%20fill%3D%22%23e8d9b8%22%20stroke%3D%22%23b8912f%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20r%3D%225%22%20fill%3D%22%23b8912f%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");--cart:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%2048%22%20preserveAspectRatio%3D%22none%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22398%22%20height%3D%2246%22%20fill%3D%22%23e8d9b8%22%20stroke%3D%22%23b8912f%22%20stroke-width%3D%222%22%2F%3E%20%3Cpath%20d%3D%22M40%206%20H360%20L392%2024%20L360%2042%20H40%20L8%2024Z%22%20fill%3D%22%23fbf6e8%22%20stroke%3D%22%23b8912f%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M48%2010%20H352%20L378%2024%20L352%2038%20H48%20L22%2024Z%22%20fill%3D%22none%22%20stroke%3D%22%23b8912f%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E");--mgold:#b8912f;--mnum:light-dark(#5e4423,#e3c88f);--sura:#5e4423}
+.sk-classic,.sk-plain{--mgold:light-dark(#3a352c,#cfc6b4);--mnum:var(--ink);--sura:light-dark(#2b2720,#ece6d6)}
+.sk-classic{--tile:none;--corner:none;--cart:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%2048%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M40%204%20H360%20L394%2024%20L360%2044%20H40%20L6%2024Z%22%20fill%3D%22none%22%20stroke%3D%22%233a352c%22%20stroke-width%3D%221.6%22%2F%3E%3Cpath%20d%3D%22M46%209%20H354%20L382%2024%20L354%2039%20H46%20L18%2024Z%22%20fill%3D%22none%22%20stroke%3D%22%233a352c%22%20stroke-width%3D%22.8%22%2F%3E%3C%2Fsvg%3E")}.sk-classic .page,.page.sk-classic{background:var(--paper);border:3px double var(--mgold);outline:1px solid var(--mgold);outline-offset:4px;padding:8px}
+.page.sk-plain{background:var(--paper);border:1px solid var(--line);outline:none;box-shadow:none;padding:6px}.page.sk-plain .sheet{border:0;box-shadow:none}.sk-plain{--cart:none;--corner:none}.page.sk-plain .sura{border-top:1px solid var(--line);border-bottom:1px solid var(--line);height:40px}
+.page.sk-classic::before,.page.sk-classic::after,.sk-classic .sheet::before,.sk-classic .sheet::after,.page.sk-plain::before,.page.sk-plain::after,.sk-plain .sheet::before,.sk-plain .sheet::after{display:none}
+.endg{font-family:"Amiri Quran",Amiri,serif;color:var(--mnum);flex:none;white-space:nowrap;margin:0 .05em}
+.skins{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0 0}.skins .lab{font-size:13px;color:var(--muted);align-self:center}.sk{font:inherit;font-size:13px;min-height:36px;padding:2px 12px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}.sk.on{border-color:var(--gold);box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 35%,transparent)}
+.sura{display:flex;align-items:center;justify-content:center;height:46px;margin:6px 0 4px;font:700 23px Amiri,serif;color:var(--sura);background:var(--cart) center/100% 100% no-repeat}
+.basm{text-align:center;font:clamp(22px,4.6vw,30px)/1.8 "Amiri Quran",Amiri,serif;margin-bottom:6px}
+.text{font:clamp(17px,4.4vw,29px)/2.25 "Amiri Quran",Amiri,serif}
+.ln{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:baseline;column-gap:.4em}
+.short .ln{justify-content:center;column-gap:.35em;font-size:1.15em}
+.fc{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-items:end;height:130px;margin:6px 0 2px}.fc.m{grid-template-columns:repeat(30,1fr);gap:2px}.fb{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}.fbar{width:70%;min-height:2px;background:var(--frame);border-radius:4px 4px 0 0}.fc.m .fbar{width:85%}.fb.on .fbar{background:var(--gold)}.fn{font-size:12px;margin-bottom:2px}.fc.m .fn{font-size:9px}.fl{font-size:11px;margin-top:3px;white-space:nowrap}.fc.m .fl{font-size:8px}.fct{margin-bottom:4px}.fcp{white-space:nowrap}.fcTabs .btn.on{background:var(--frame);color:var(--paper)}.pop .opts button.now{width:100%;background:var(--frame);color:var(--paper);font-weight:700;font-size:16px;padding:9px;border-radius:8px;border:0}.pages{margin:2px 0 8px;display:grid;gap:6px}.surs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:6px}.sr{display:flex;gap:4px;align-items:stretch}.sr .pg{flex:1;font-family:Amiri,serif;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:8px}.spg{font-size:13px;opacity:.6}.sr .sardb{padding:0 10px;font-size:13px}.sect .st{text-align:center;font:700 17px Amiri,serif;color:var(--frame)}.pg{font:inherit;font-size:14px;min-height:44px;min-width:52px;padding:2px 10px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;line-height:1.3}
+.pg small{display:block;font-size:12px;color:var(--muted)}.pg.on{background:var(--frame);border-color:var(--frame);color:var(--paper)}.pg.on small{color:var(--paper)}
+.w{white-space:nowrap;border-radius:6px;padding:0 1px;transition:color .25s,background .25s}
+.w.pend{color:color-mix(in srgb,var(--ink) 38%,transparent)}
+.w.cur{box-shadow:0 3px 0 -1px var(--gold)}
+/* hidden mode: each word is a faint writing-guide line; the word you are on glows; recited words rise into place */
+.hide .w.pend{color:transparent;background:none;box-shadow:none;background-image:linear-gradient(90deg,color-mix(in srgb,var(--muted) 38%,transparent) 50%,transparent 50%);background-size:6px 1.5px;background-repeat:repeat-x;background-position:0 78%}
+.hide .w.pend.cur{background-image:linear-gradient(var(--gold),var(--gold));background-size:100% 2.5px;background-color:color-mix(in srgb,var(--gold) 10%,transparent);animation:breathe 1.6s ease-in-out infinite}
+@keyframes breathe{50%{background-color:color-mix(in srgb,var(--gold) 22%,transparent)}}
+.hide .w:not(.pend){animation:rise .45s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(.25em);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.w.ok{color:var(--ink)}
+.w.pre{color:var(--muted)}
+.found{display:none;max-width:720px;margin:12px auto 0;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 12px;text-align:center;font-size:14px;color:var(--muted)}
+.found .q{font:19px/1.8 "Amiri Quran",Amiri,serif;color:var(--ink)}
+.btn.find{background:var(--frame);border-color:var(--frame);color:var(--paper);font-weight:600}.btn.find.rec{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.w.fix,.w.hint{color:var(--fix)}.w.hint{text-decoration:underline dotted var(--fix);text-underline-offset:.35em}
+.w.help{color:var(--bad);text-decoration:underline dotted var(--bad);text-underline-offset:.35em}
+.w.miss,.w.skip,.w.err{color:var(--bad)}
+.w.wrong{color:var(--bad)!important;background:var(--badbg)!important;animation:shake .35s}
+.hide .w.pend.wrong{color:transparent!important;background-color:var(--badbg)!important;background-image:linear-gradient(var(--bad),var(--bad))!important;background-size:100% 2.5px!important;background-repeat:no-repeat!important;background-position:0 78%!important}
+@keyframes shake{25%{transform:translateX(5px)}75%{transform:translateX(-5px)}}
+.end{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.2em;margin:0 .08em;flex:none}.end svg{width:100%;height:100%;display:block;overflow:visible}
+.pno{display:flex;justify-content:center;margin-top:8px}.pno .end{width:34px;height:34px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;font-size:13px;color:var(--muted);margin-top:12px}
+.legend b{font-weight:600}
+.sum{max-width:720px;margin-inline:auto;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:14px;display:none}
+.sum h3{margin:0 0 6px;font:700 20px Amiri,serif;color:var(--frame)}
+.sum li{margin:3px 0}
+.okc{color:var(--ok)}.badc{color:var(--bad)}.fixc{color:var(--fix)}
+details{margin-top:14px;font-size:14px;color:var(--muted);background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+summary{cursor:pointer;color:var(--frame);font-weight:600}
+@media (prefers-reduced-motion:reduce){.w.wrong,.btn.rec,.hide .w:not(.pend),.hide .w.pend.cur{animation:none}}
+@media (max-width:600px){.btn{padding:6px 11px;font-size:14px}}
+</style></head><body><div class="wrap">
+<div class="ctl">
+ <div class="where"><button class="btn nav" id="prevp" aria-label="الصفحة السابقة">→</button><button class="btn pick" id="pickBtn"><span id="sub"></span> <span class="caret">▾</span></button><button class="btn nav" id="nextp2" aria-label="الصفحة التالية">←</button></div>
+ <div class="row">
+  <button class="btn find" id="find">ابحث بالتلاوة</button>
+  <button class="btn" id="today">مراجعة اليوم</button>
+  <button class="btn" id="show">أظهر الكلمة</button>
+  <button class="btn" id="drive">وضع القيادة</button>
+  <span class="seg" role="group" aria-label="طريقة العرض"><button id="mHide" class="on">حفظ (مخفي)</button><button id="mShow">قراءة (ظاهر)</button></span>
+ </div>
+ <textarea id="kb" dir="rtl" rows="2" placeholder="اضغط هنا، ثم زر الميكروفون 🎤 في لوحة المفاتيح، واقرأ"></textarea>
+</div>
+
+<div class="page hide" id="page"><div class="sheet">
+ <div class="phead"><span id="psura"></span><span id="pjp"></span><span id="pjuz"></span></div>
+ <div class="text" id="text"></div>
+ <div class="pno" id="pno"></div>
+</div></div>
+<div class="bottom">
+ <div class="prog"><i id="bar"></i></div>
+ <div class="heard" id="heard">…</div>
+<div class="found" id="found"></div>
+ <div id="msg"></div>
+</div>
+<div class="revbar" id="revbar"></div>
+<div class="sum" id="sum"></div>
+<details class="srs" id="srs"><summary><span class="t">المراجعة المتباعدة<small id="srsMeta"></small></span><span class="chev">⌄</span></summary><div class="inner">
+ <div class="small" id="sync">التقدّم محفوظ على هذا الجهاز فقط.</div>
+ <button class="btn" id="ghOpen" type="button">إعداد المزامنة</button>
+ <div id="ghbox" hidden style="border:1px solid #ccc5;border-radius:12px;padding:10px;margin:8px 0">
+  <div class="small">للمزامنة بين الجوال والحاسوب: الصق «مفتاح GitHub» هنا مرة واحدة على كل جهاز. يبقى المفتاح على هذا الجهاز وحده.</div>
+  <input id="ghTok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="github_pat_…" style="width:100%;font-size:16px;padding:8px;margin:6px 0;box-sizing:border-box">
+  <div class="row"><button class="btn" id="ghSave" type="button">حفظ وتجربة</button> <button class="btn" id="ghForget" type="button">حذف المفتاح من هذا الجهاز</button></div>
+  <div class="small" id="ghMsg"></div>
+  <h4>نقل تقدّمك من نسخة Claude (مرة واحدة)</h4>
+  <textarea id="ghImp" rows="3" dir="ltr" placeholder="الصق هنا ما نسخته بزر «انسخ تقدّمي» في التطبيق داخل Claude" style="width:100%;font-size:16px;box-sizing:border-box"></textarea>
+  <button class="btn" id="ghImpBtn" type="button">استيراد ودمج</button> <span class="small" id="ghImpMsg"></span>
+ </div>
+ <h4>مراجعة اليوم</h4><div id="dueList"></div>
+ <h4>المراجعات القادمة</h4><div class="row fcTabs"><button class="btn on" data-fc="7">الأسبوع</button><button class="btn" data-fc="30">الشهر</button></div><div id="fcast"></div><div id="fcDay" class="small"></div>
+ <h4>صفحات حفظك</h4>
+ <div class="small">اضغط على صفحة لتضيفها أو تقيّمها دون قراءة أو تؤجّلها، أو على «القسم كله». وكل صفحة ملوّنة بآخر تقييم لها؛ اضغط على التقييمات تحت لترى صفحات كل تقييم.</div>
+ <div class="row brush" id="filt"></div>
+ <div class="row"><button class="btn" id="undoBtn" hidden>↶ تراجع عن آخر تغيير</button></div>
+ <div id="memGrid"></div>
+ <div class="key"><span><i class="k1"></i> أعد</span><span><i class="k2"></i> صعب</span><span><i class="k3"></i> جيد</span><span><i class="k4"></i> سهل</span><span><i class="kd"></i> مستحقة اليوم</span></div>
+</div></details>
+<div class="pop" id="pop" hidden></div>
+<div class="legend"><span><b class="okc">●</b> صحيحة</span><span><b class="fixc">●</b> صحيحة بعد خطأ</span><span><b class="badc">●</b> خطأ أو تُركت أو أُظهرت</span></div>
+
+
+<div id="infoText" hidden><p>اضغط «ابحث بالتلاوة» واسمح بالميكروفون، ثم اقرأ من أول الصفحة المفتوحة أو من أي موضع. تظهر كل كلمة إذا قرأتها صحيحة، وإن أخطأت احمرّت الكلمة وسمعت تنبيهًا.</p>
+<p>يكتشف: الكلمة الخطأ، والكلمة المتروكة، والكلمة المبدلة بغيرها، وزيادة حرف أو نقصه في الكلمة غالبًا (مثل «الذين» بدل «والذين»).</p>
+<p>لا يكتشف: أخطاء الحركات والتجويد والمدود والغنن، لأن التعرّف على الكلام يكتب الحروف دون التشكيل. فهو لضبط الحفظ لا لضبط الأداء.</p>
+<p>الاستعاذة والبسملة في أول القراءة لا تُحسبان، وإعادة الكلمة التي قبلها لا تُعدّ خطأ. وإن عُدّت كلمة قرأتها صحيحة خطأً، فاضغط «إظهار ما يسمعه الجهاز» أسفل الصفحة، وانظر ما كُتب في مربع «سُمع».</p>
+<p>أوامر بالصوت (بالإنجليزية): «repeat the verse» تقرأ عليك الآية التي أنت فيها من أولها لتعيدها، و«tell me the next verse» تقرأ عليك بقية الآية ثم تسمع إعادتك وتتحقّق منها. والآيات والتلميحات تُقرأ بصوت الشيخ ياسر الدوسري.</p></div>
+<details class="srs logx" id="logx"><summary><span class="t">سجل القراءة<small id="logMeta"></small></span><span class="chev">⌄</span></summary><div class="inner" id="logBody"></div></details>
+<div class="row" style="margin-top:14px"><button class="btn" id="infoBtn">ما الذي يكتشفه التسميع وما لا يكتشفه؟</button><button class="btn" id="heardBtn">إظهار ما يسمعه الجهاز</button></div>
+<div class="dbg" id="drawer" hidden><div class="drw" role="dialog" aria-modal="true"><div class="dhead"><b id="dTitle"></b><button class="btn" id="dClose" aria-label="إغلاق">✕</button></div><div id="dBody"><div class="pages" id="pages"></div><div id="dInfo"></div></div></div></div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const AR=n=>String(n).replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const tn=s=>String(s).replace(/[ً-ٰٟـۖ-ۭ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/ء/g,"").replace(/[^ء-ي\s]/g," ").replace(/\s+/g," ").trim();
+const split=s=>tn(s).split(" ").filter(Boolean);
+function lev(a,b){const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const WEAK="اويىهء";
+function softEdit(a,b){if(a.length===b.length){let k=0;while(k<a.length&&a[k]===b[k])k++;return WEAK.includes(a[k])&&WEAK.includes(b[k])}
+ const [L,S]=a.length>b.length?[a,b]:[b,a];let k=0;while(k<S.length&&L[k]===S[k])k++;const c=L[k];return WEAK.includes(c)||c===L[k-1]||c===L[k+1]}
+function same(h,t){const shd=/\u0651[\u064B-\u0650\u0652]*$/.test(String(t).trim()),maq=/ى[\u064B-\u065F\u0670]*$/.test(String(t).trim()),hz=/[أإآءئؤٔ]/.test(t),wasl=/^[اٱ]/.test(String(t).replace(/[\u064B-\u065F\u0670]/g,""));h=tn(h);t=tn(t);if(t.length>=4&&t.includes("ص")&&h.includes("س")&&!h.includes("ص"))t=t.replace(/ص/g,"س");
+ /* words with a hamza (رَأَى، وَرَأَيْتَ، وَرَاءَ): the recognizer drops or changes the hamza and the long vowels around it, so compare without them */
+ if(hz&&t.length>=3){const sk=x=>x.replace(/[اىيء]/g,"");const a=sk(h),b=sk(t);if(b.length>=2&&a===b&&Math.abs(h.length-t.length)<=2)return true}
+ /* a final ي/و that is silent before hamzat al-wasl (عَهْدِي ٱلظَّٰلِمِينَ): «عهد» */
+ if(t.length>=4&&/[يو]$/.test(t)&&h===t.slice(0,-1))return true;
+ /* «ال» before a sun letter is heard as a doubled letter, so the recognizer may leave it out (ٱلظَّٰلِمِينَ → «ظالمين») */
+ if(/^ال[تثدذرزسشصضطظلن]/.test(t)&&t.length>=5&&h===t.slice(2))return true;
+ /* اسْطَاعُوا / تَسْطِعْ: the recognizer only knows the common spelling with ت («استطاعوا»، «تستطع») */
+ if(/سط[اع]/.test(t)&&!/ستط/.test(t)&&h.replace("ستط","سط")===t)return true;
+ /* «هُوَ» said with a stretch at a pause: the recognizer writes «هوا» / «هوه» */
+ if(/^[وفل]?هو$/.test(t)&&(h===t+"ا"||h===t+"ه"||h===t+"و"))return true;
+ /* a short final vowel written out as a letter (فِيمَ → «فيما»، «فيمه») */
+ if(t.length>=3&&!/[اوي]$/.test(t)&&h===t+"ا")return true;
+ /* a verb ending in ـهَ that the recognizer "corrects" to the feminine (تَشَابَهَ → «تشابهت») */
+ if(t.length>=4&&/ه$/.test(t)&&h===t+"ت")return true;
+ /* a short word ending in a doubled letter with a fatha (مِمَّ، عَمَّ): the recognizer writes «مما» / «عما» */
+ if(shd&&h===t+"ا")return true;
+ /* haa' as-sakt (هِيَهْ، مَالِيَهْ): the recognizer leaves the final ه out or writes an alif */
+ if(t.length>=3&&/يه$/.test(t)&&(h===t.slice(0,-1)||h===t.slice(0,-1)+"ا"))return true;
+ /* ص written as س (بِمُصَيْطِرٍ → «بمسيطر»): the everyday spelling; Hafs reads it with ص */
+ if(t.length>=4&&t.includes("ص")&&h.replace(/ص/g,"س")===t.replace(/ص/g,"س"))return true;
+ /* alif maqsura written as a plain alif (عيسا، موسا) */
+ if(maq&&h===t.slice(0,-1)+"ا")return true;
+ /* a word starting with hamzat al-wasl (ابْنَ، ٱسْمُهُ): the alif is not pronounced in connected reading, so «بن» = «ابن» */
+ if(wasl&&t.length>=3&&h===t.slice(1))return true;
+ /* the seat of the hamza written differently (أَإِنَّا → «أئنا»): ا / ي / و are interchangeable in a hamza word */
+ if(hz&&t.length>=3&&h.length===t.length&&h.replace(/[يو]/g,"ا")===t.replace(/[يو]/g,"ا"))return true;
+ /* «وَرَأَى» / «وَرَأَيْتَ»: the waw before ra'a is often swallowed by the recognizer */
+ if(hz&&t.startsWith("ورا")&&h===t.slice(1))return true;if(h===t)return true;
+ /* the iPhone recognizer: ذ ظ ض ز sound alike to it (تُنذِرْهُمْ → «تنظرهم») */
+ {const zz=x=>x.replace(/[ذظض]/g,"ز");if(t.length>=3&&zz(h)===zz(t))return true}
+ /* it drops the final م of «ـهم» (عَلَيْهِمْ → «عليه») and slips a ت in before an attached pronoun (فَزَادَهُمُ → «فزادتهم») */
+ if(t.length>=5&&/هم$/.test(t)&&h===t.slice(0,-1))return true;
+ if(t.length>=4&&/(هم|ها|كم)$/.test(t)&&h===t.slice(0,-2)+"ت"+t.slice(-2))return true;
+ /* tajweed: idgham/tanween can make the recognizer write the next word with «ال», drop the tanween alif, or write tanween as ن */
+ if(/^[رل]/.test(t)&&h==="ال"+t)return true;
+ /* «للذين» heard as «الذين» (the doubled lam of idgham) */
+ if(t.startsWith("لل")&&h==="ا"+t.slice(1))return true;
+ /* tanween merged into a following lam (صَفًّا لَّقَدْ): «القد»; tanween written as ن: «نفسن» */
+ if(/^ل/.test(t)&&t.length>=3&&h==="ا"+t)return true;
+ if(t.length>=3&&!/[ان]$/.test(t)&&(h===t+"ن"||h===t+"و"||h===t+"ي"))return true;
+ /* tanween merged into a following ل or ر: the recognizer doubles that letter onto the word («فويلل لذين») */
+ if(t.length>=3&&(h===t+"ل"||h===t+"ر"))return true;
+ /* an alif the recognizer adds or drops («العجل» / «لا عجل» for «لَعَجَّلَ») */
+ if(t.length>=4&&t.replace(/ا/g,"").length>=3&&h.replace(/ا/g,"")===t.replace(/ا/g,""))return true;
+ /* final ي dropped in the rasm (تَرَنِ، فَارْهَبُونِ، يَهْدِيَنِ) but pronounced, so the recognizer writes it */
+ if(/ن$/.test(t)&&(h===t+"ي"||h===t.slice(0,-1)+"اني"))return true;
+ if(t.length>=3&&/ا$/.test(t)&&(h===t.slice(0,-1)||h===t.slice(0,-1)+"ن"||h===t.slice(0,-1)+"ه"))return true;if(t.length<5)return false;
+ if(h==="و"+t||t==="و"+h||h==="ف"+t||t==="ف"+h)return false;return lev(h,t)<=1&&softEdit(h,t)}
+let PAGES={};
+const SN=["سُورَةُ ٱلْفَاتِحَةِ", "سُورَةُ البَقَرَةِ", "سُورَةُ آلِ عِمۡرَانَ", "سُورَةُ النِّسَاءِ", "سُورَةُ المَائـِدَةِ", "سُورَةُ الأَنۡعَامِ", "سُورَةُ الأَعۡرَافِ", "سُورَةُ الأَنفَالِ", "سُورَةُ التَّوۡبَةِ", "سُورَةُ يُونُسَ", "سُورَةُ هُودٍ", "سُورَةُ يُوسُفَ", "سُورَةُ الرَّعۡدِ", "سُورَةُ إِبۡرَاهِيمَ", "سُورَةُ الحِجۡرِ", "سُورَةُ النَّحۡلِ", "سُورَةُ الإِسۡرَاءِ", "سُورَةُ الكَهۡفِ", "سُورَةُ مَرۡيَمَ", "سُورَةُ طه", "سُورَةُ الأَنبِيَاءِ", "سُورَةُ الحَجِّ", "سُورَةُ المُؤۡمِنُونَ", "سُورَةُ النُّورِ", "سُورَةُ الفُرۡقَانِ", "سُورَةُ الشُّعَرَاءِ", "سُورَةُ النَّمۡلِ", "سُورَةُ القَصَصِ", "سُورَةُ العَنكَبُوتِ", "سُورَةُ الرُّومِ", "سُورَةُ لُقۡمَانَ", "سُورَةُ السَّجۡدَةِ", "سُورَةُ الأَحۡزَابِ", "سُورَةُ سَبَإٍ", "سُورَةُ فَاطِرٍ", "سُورَةُ يسٓ", "سُورَةُ الصَّافَّاتِ", "سُورَةُ صٓ", "سُورَةُ الزُّمَرِ", "سُورَةُ غَافِرٍ", "سُورَةُ فُصِّلَتۡ", "سُورَةُ الشُّورَىٰ", "سُورَةُ الزُّخۡرُفِ", "سُورَةُ الدُّخَانِ", "سُورَةُ الجَاثِيَةِ", "سُورَةُ الأَحۡقَافِ", "سُورَةُ مُحَمَّدٍ", "سُورَةُ الفَتۡحِ", "سُورَةُ الحُجُرَاتِ", "سُورَةُ قٓ", "سُورَةُ الذَّارِيَاتِ", "سُورَةُ الطُّورِ", "سُورَةُ النَّجۡمِ", "سُورَةُ القَمَرِ", "سُورَةُ الرَّحۡمَٰن", "سُورَةُ الوَاقِعَةِ", "سُورَةُ الحَدِيدِ", "سُورَةُ المُجَادلَةِ", "سُورَةُ الحَشۡرِ", "سُورَةُ المُمۡتَحنَةِ", "سُورَةُ الصَّفِّ", "سُورَةُ الجُمُعَةِ", "سُورَةُ المُنَافِقُونَ", "سُورَةُ التَّغَابُنِ", "سُورَةُ الطَّلَاقِ", "سُورَةُ التَّحۡرِيمِ", "سُورَةُ المُلۡكِ", "سُورَةُ القَلَمِ", "سُورَةُ الحَاقَّةِ", "سُورَةُ المَعَارِجِ", "سُورَةُ نُوحٍ", "سُورَةُ الجِنِّ", "سُورَةُ المُزَّمِّلِ", "سُورَةُ المُدَّثِّرِ", "سُورَةُ القِيَامَةِ", "سُورَةُ الإِنسَانِ", "سُورَةُ المُرۡسَلَاتِ", "سُورَةُ النَّبَإِ", "سُورَةُ النَّازِعَاتِ", "سُورَةُ عَبَسَ", "سُورَةُ التَّكۡوِيرِ", "سُورَةُ الانفِطَارِ", "سُورَةُ المُطَفِّفِينَ", "سُورَةُ الانشِقَاقِ", "سُورَةُ البُرُوجِ", "سُورَةُ الطَّارِقِ", "سُورَةُ الأَعۡلَىٰ", "سُورَةُ الغَاشِيَةِ", "سُورَةُ الفَجۡرِ", "سُورَةُ البَلَدِ", "سُورَةُ الشَّمۡسِ", "سُورَةُ اللَّيۡلِ", "سُورَةُ الضُّحَىٰ", "سُورَةُ الشَّرۡحِ", "سُورَةُ التِّينِ", "سُورَةُ العَلَقِ", "سُورَةُ القَدۡرِ", "سُورَةُ البَيِّنَةِ", "سُورَةُ الزَّلۡزَلَةِ", "سُورَةُ العَادِيَاتِ", "سُورَةُ القَارِعَةِ", "سُورَةُ التَّكَاثُرِ", "سُورَةُ العَصۡرِ", "سُورَةُ الهُمَزَةِ", "سُورَةُ الفِيلِ", "سُورَةُ قُرَيۡشٍ", "سُورَةُ المَاعُونِ", "سُورَةُ الكَوۡثَرِ", "سُورَةُ الكَافِرُونَ", "سُورَةُ النَّصۡرِ", "سُورَةُ المَسَدِ", "سُورَةُ الإِخۡلَاصِ", "سُورَةُ الفَلَقِ", "سُورَةُ النَّاسِ"];
+const RNG=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const SECT=[{t:"الجزء الأول",p:RNG(1,21)},{t:"الجزء الثاني",p:RNG(22,41)},{t:"الجزء الثالث",p:RNG(42,62)},{t:"الجزء الرابع",p:RNG(63,81)},{t:"الجزء الخامس",p:RNG(82,101)},{t:"الجزء السادس",p:RNG(102,121)},{t:"الجزء السابع",p:RNG(122,141)},{t:"الجزء الثامن",p:RNG(142,161)},{t:"الجزء التاسع",p:RNG(162,181)},{t:"الجزء العاشر",p:RNG(182,201)},{t:"الجزء الحادي عشر",p:RNG(202,221)},{t:"الجزء الثاني عشر",p:RNG(222,241)},{t:"الجزء الثالث عشر",p:RNG(242,261)},{t:"الجزء الرابع عشر",p:RNG(262,281)},{t:"الجزء الخامس عشر",p:RNG(282,301)},{t:"الجزء السادس عشر",p:RNG(302,321)},{t:"الجزء السابع عشر",p:RNG(322,341)},{t:"الجزء الثامن عشر",p:RNG(342,361)},{t:"الجزء التاسع عشر",p:RNG(362,381)},{t:"الجزء العشرون",p:RNG(382,401)},{t:"الجزء الحادي والعشرون",p:RNG(402,421)},{t:"الجزء الثاني والعشرون",p:RNG(422,441)},{t:"الجزء الثالث والعشرون",p:RNG(442,461)},{t:"الجزء الرابع والعشرون",p:RNG(462,481)},{t:"الجزء الخامس والعشرون",p:RNG(482,502)},{t:"الجزء السادس والعشرون",p:RNG(503,521)},{t:"الجزء السابع والعشرون",p:RNG(522,541)},{t:"الجزء الثامن والعشرون",p:RNG(542,561)},{t:"الجزء التاسع والعشرون",p:RNG(562,581)},{t:"الجزء الثلاثون",p:RNG(582,604)}];
+/* a page can be in two sections (293–301: juz 15 and al-Kahf). The section you opened it from decides where it starts and what comes next;
+   reviews and plain page browsing use the whole page */
+let CURSEC=null;try{let c=localStorage.getItem("tilawa-sec2");if(c==null){const o=localStorage.getItem("tilawa-sec");if(o)c=String([0,14,15,29][+o]??"")}if(c)CURSEC=+c}catch(e){}
+function secOf(p){const c=SARD!=null?SARDX:(!REVIEW&&CURSEC!=null)?SECT[CURSEC]:null;if(c&&c.p.includes(p))return c;return SECT.find(x=>x.p.includes(p)&&!x.from)||SECT.find(x=>x.p.includes(p))}
+function setSec(si){CURSEC=si;try{localStorage.setItem("tilawa-sec2",si==null?"":String(si))}catch(e){}}
+const FROM=p=>(secOf(p)||{}).from||0;
+const NEXT=p=>{/* ordinary reading runs on to the next page you have; only a sard stops at its end */if(SARD==null&&PAGES[p+1])return p+1;const x=secOf(p);return x?x.p[x.p.indexOf(p)+1]:undefined};
+const SNAME=s=>SN[s-1].replace(/^سُورَةُ\s*/,"");
+let PN=[];
+let PG=0,W=[],N=0,LINES=[];
+/* a word ending in «وا» before a word with hamzat al-wasl (وَقَالُوا اتَّخَذَ) is said «qālu-ttakhadha»:
+   the recognizer may write «وقال» or «وقالت» (the next word's first letter pulled across) */
+function joinAlts(ws){for(let i=0;i+1<ws.length;i++){const a=ws[i],b=ws[i+1];if(a.nt!==1||b.nt!==1)continue;const ta=tn(a.im),bw=String(b.im).replace(/[\u064B-\u065F\u0670]/g,"");
+ /* tanween before ي or و merges into it (عَيْنًا يَشْرَبُ → «عيني يشرب»; رَسُولًا وَإِذَا → «رسولو اذا») */
+ if(ta.length>=3&&/ا$/.test(ta)&&/^[يو]/.test(tn(bw)))a.alts.push([ta.slice(0,-1)+tn(bw)[0]]);
+ /* a short word ending in a long vowel before «ال» loses the vowel (ذَا ٱلْقُرْبَىٰ → «ذل القربى» / «ذال قربى» / «ذلقربى») */
+ if(ta.length<=3&&ta.length>=2&&/[اىيو]$/.test(ta)&&/^ال/.test(tn(bw))){const st=ta.slice(0,-1),tb=tn(bw);a.alts=a.alts.concat([[st+"ل"],[st+"ال"]]);b.alts=b.alts.concat([[tb.slice(1)],[tb.slice(2)]]);if(!a.wj&&!b.wj){a.wj=st+"ل";b.wj=tb.slice(2)}}
+ if(/وا$/.test(ta)&&/^[اٱ]/.test(bw)&&ta.length>=4){const stem=ta.slice(0,-2),x=tn(bw).charAt(1);a.alts=a.alts.concat([[stem],[stem+x]]);a.wj=stem;b.wj=tn(bw).slice(1)}}}
+function mkW(it){const tk=split(it[2]);const w={d:it[1],im:it[2],ay:it[3],s:it[4],nt:tk.length,alts:tk.length>1?[tk,[tk.join("")]]:[[it[2]]]};
+ /* nun merged into the next letter inside one mushaf word (وَأَلَّوِ = «وأن لو», said «wallaw»): the recognizer writes it joined, without the ن */
+ for(let i=0;i+1<tk.length;i++)if(/ن$/.test(tk[i])&&/^[لرمي]/.test(tk[i+1])){const j=tk.slice(0,i).concat([tk[i].slice(0,-1)+tk[i+1]],tk.slice(i+2));w.alts.push(j,[j.join("")])}/* an attached pronoun (كَالُوهُمْ، وَزَنُوهُمْ) may be written by the recognizer as its own word: «كالوا هم» */
+ if(tk.length===1){const m=tk[0].match(/^(.{3,}?)(هم|هن|كم|ها|نا)$/);if(m){w.alts.push([m[1],m[2]]);if(/و$/.test(m[1]))w.alts.push([m[1]+"ا",m[2]])}}
+ const pw=W[W.length-1];if(it[3]===1&&MQ.has(it[4])&&tk.length===1&&!(pw&&pw.s===it[4]&&pw.ay===1)){w.alts=muqAlts(tk[0]);w.mqj=new Set(w.alts.map(a=>a.join("")));w.mqp=muqPre(tk[0])}return w}
+/* the opening letters of some surahs (الم، كهيعص، طه) are read by their names: the recognizer writes the names, apart or run together */
+const MQ=new Set([2,3,7,10,11,12,13,14,15,19,20,26,27,28,29,30,31,32,36,38,40,41,42,43,44,45,46,50,68]);
+const LN={"ا":["الف"],"ل":["لام","لا"],"م":["ميم","مين"],"ص":["صاد","ساد"],"ر":["را"],"ك":["كاف"],"ه":["ها","هي"],"ي":["يا"],"ع":["عين"],"ط":["طا"],"س":["سين"],"ح":["حا"],"ق":["قاف"],"ن":["نون"]};
+function muqAlts(t){const ls=[...t];if(!ls.every(c=>LN[c]))return[[t]];const out=[[t]];
+ /* every mix of name spellings, said one by one or run together */
+ let combos=[[]];for(const c of ls)combos=combos.flatMap(a=>LN[c].map(n=>a.concat(n))).slice(0,64);
+ for(const c of combos){out.push(c);out.push([c.join("")])}
+ if(t==="الم")out.push(["الف","لام","ميم"],["الف","لا","ميم"]);return out}
+/* the recognizer often drops the last letter names («كافها يا» for كهيعص): the first half of the names, in order, counts as the word */
+function muqPre(t){const ls=[...t];if(ls.length<2||!ls.every(c=>LN[c]))return null;const out=new Set();
+ for(let k=Math.ceil(ls.length/2);k<ls.length;k++){let cb=[""];for(const c of ls.slice(0,k))cb=cb.flatMap(a=>LN[c].map(n=>a+n)).slice(0,64);cb.forEach(x=>out.add(x))}return out}
+/* a token made only of letter names («عين», «صاد», «عينصاد») */
+const LNRE=new RegExp("^("+[...new Set(Object.values(LN).flat())].join("|")+")+$");
+/* LINK: the first line of the next page, recited at the end of this one so the join between pages is practised too */
+let LINK=null;
+/* announce the page only when a review jumps you to it (not the very next page, not a page you chose) */
+let PREVP=0,ANNOK=false;function build(p){ANNOK=REVIEW&&p!==PREVP+1&&p!==PREVP;PREVP=p;PG=p;if(DRIVE&&ANNOK)setTimeout(()=>{if(PG===p)announce()},350);W=[];LINES=PAGES[p].L.map(line=>line.map(it=>{if(it[0]==="e")return{e:it[1],s:it[2]};const w=mkW(it);w.i=W.length;W.push(w);return w}));N=W.length;
+ joinAlts(W);
+ LINK=null;const np=p+1;if(PAGES[np]){const line=PAGES[np].L[0].map(it=>{if(it[0]==="e")return{e:it[1],s:it[2]};const w=mkW(it);w.link=true;w.i=W.length;W.push(w);return w});LINK={p:np,line,n:line.filter(x=>x.e==null).length}}
+ {const c={};for(const w of W){const k=(w.link?"L":"")+(w.s*1000+w.ay);w.wp=c[k]=(c[k]??-1)+1}}/* each word's place in its verse, to find it in the recording */
+ const fr=FROM(p),f=W.find(w=>w.s>=fr)||W[0];N=W.length;const sec=secOf(p);
+ $("sub").textContent=`الصفحة ${AR(p)} · ${AR(JPOS(p))} من الجزء ${AR(PAGES[p].j)} · ${SNAME(f.s)}`;$("pickBtn").classList.toggle("m5",JPOS(p)%5===0);
+ $("psura").textContent="سورة "+SNAME(f.s);$("pjuz").textContent="الجزء "+AR(PAGES[p].j);{const jp=JPOS(p),e=$("pjp");e.innerHTML=`<b>${AR(jp)}</b><small>من الجزء</small>`;e.classList.toggle("m5",jp%5===0)}
+ $("pno").innerHTML=pnoH(p);$("text").classList.toggle("short",p<=2)}
+const IGN=new Set(split("اعوذ بالله من الشيطان الرجيم بسم الله الرحمن الرحيم آمين امين"));/* isti'adha, basmala and «آمين» after al-Fatiha are not counted */
+
+let st=[],cur=0,consumed=0,running=false,DICT=null,rec=null,KB=false,kbT=null;
+let START=0;function reset(){const fr=FROM(PG);st=W.map(w=>({s:w.s<fr?"pre":"pend",tries:0}));START=Math.max(0,st.findIndex(x=>x.s==="pend"));cur=START;consumed=0;$("kb").value="";cmdLen=0;rp=null;lastTok="";wrongAt=-1;$("heard").textContent="…";draw()}
+const HEAD=line=>{const x=line[0];return x&&x.e==null&&x.ay===1&&(x.i===0||W[x.i-1].s!==x.s)?`<div class="sura">${esc(SN[x.s-1])}</div>${x.s!==1&&x.s!==9?`<div class="basm">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</div>`:""}`:""};
+function fit(){const t=$("text");if(!t)return;t.style.fontSize="";
+ /* shrink only the lines that are too long for the screen, so the rest of the page keeps its size */
+ for(const l of t.querySelectorAll(".ln")){l.style.fontSize="";if(l.scrollWidth>l.clientWidth+1)l.style.fontSize=(l.clientWidth/l.scrollWidth*0.97)+"em"}}
+let fitT;const fitRO=window.ResizeObserver?new ResizeObserver(()=>{clearTimeout(fitT);fitT=setTimeout(fit,80)}):{observe(){}};
+/* ayah end mark in the style of the Madinah mushaf: an eight-pointed gold rosette with the number inside */
+function mark(n){if(SKIN==="classic"||SKIN==="plain")return `<span class="endg">${SKIN==="plain"?"﴿"+AR(n)+"﴾":"۝"+AR(n)}</span>`;const s=AR(n),fs=s.length>2?13:s.length>1?16:18;return `<span class="end"><svg viewBox="0 0 40 40" aria-label="${s}"><g transform="translate(20 20)" style="fill:var(--paper);stroke:var(--mgold)"><rect x="-13" y="-13" width="26" height="26" rx="3" stroke-width="1.6"/><rect x="-13" y="-13" width="26" height="26" rx="3" transform="rotate(45)" stroke-width="1.6"/><circle r="13" stroke-width="1.2"/><circle r="15.5" fill="none" stroke-width=".8" stroke-dasharray="1.5 2"/></g><text x="20" y="21" text-anchor="middle" dominant-baseline="middle" style="font:700 ${fs}px Amiri,serif;fill:var(--mnum)">${s}</text></svg></span>`}
+let SKIN="gold";
+function skin(s){SKIN=s;const pg=$("page");pg.classList.remove("sk-classic","sk-blue","sk-gold","sk-plain");pg.classList.add("sk-"+s);
+ document.querySelectorAll(".sk").forEach(b=>b.classList.toggle("on",b.dataset.s===s));if(W.length){draw();$("pno").innerHTML=pnoH(PG)}}
+/* a page's place in its juz (1, 2, 3 …): juz 1 starts on page 1, every other juz on 2+20×(juz−1) */
+const JPOS=p=>{const j=PAGES[p]&&PAGES[p].j;return j?p-(j===1?1:2+(j-1)*20)+1:0};
+function pnoH(p){return SKIN==="blue"||SKIN==="gold"?mark(p):`<span style="font:16px Amiri,serif;color:var(--mnum)">${AR(p)}</span>`}
+const wSpan=x=>x.e!=null?mark(x.e):`<span class="w ${st[x.i].s}${x.i===cur?" cur":""}" id="w${x.i}">${esc(x.d)}</span>`;
+function draw(){$("text").innerHTML=LINES.map(line=>`${HEAD(line)}<div class="ln">${line.map(wSpan).join("")}</div>`).join("")+
+ (LINK?`<div class="linkbar"><span>الربط: أول سطر من الصفحة ${AR(LINK.p)}</span></div><div class="ln link">${LINK.line.map(wSpan).join("")}</div>`:"");
+ const sk=$("skipLink");if(sk)sk.onclick=skipLink;bar();fit()}
+function paint(i){const e=$("w"+i);if(e)e.className=`w ${st[i].s}${i===cur?" cur":""}`}
+function bar(){$("bar").style.width=(cur/N*100)+"%"}
+let ac=null;/* iPhones only allow sound that was switched on by a tap: done when you press a button */
+function audioUnlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){}}
+function tone(f,d,type){try{audioUnlock();const o=ac.createOscillator(),g=ac.createGain();o.type=type||"sine";o.frequency.value=f;g.gain.value=.15;o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}}
+function advance(s){st[cur].s=s;const p=cur;cur++;paint(p);if(cur<N)paint(cur);bar();
+ /* a surah's run ends with its last verse, even in the middle of a page */
+ if(SARD!=null&&SARDX&&SARDX.sur&&PG===SARDX.p[SARDX.p.length-1]){let e=-1;W.forEach((w,k)=>{if(!w.link&&w.s===SARDX.sur)e=k});if(e>=0&&cur>e&&cur<N){for(let k=cur;k<N;k++)if(st[k].s==="pend")st[k].s="pre";cur=N;draw()}}
+ if(cur<N){const e=$("w"+cur);if(e&&cur%6===0)e.scrollIntoView({block:"center",behavior:"smooth"})}
+ if(cur>=N)finish()}
+function ok(){advance(st[cur].help?"help":st[cur].hint?"hint":st[cur].tries?"fix":"ok")}
+function wrong(h){const now=Date.now();if(wrongAt===cur&&now-wrongT<4000){wrongT=now;return}note("err",cur);wrongAt=cur;wrongT=now;st[cur].tries++;st[cur].heard=h;tone(170,.35,"square");if(navigator.vibrate)navigator.vibrate([80,60,80]);
+ const e=$("w"+cur);if(e){e.classList.remove("wrong");void e.offsetWidth;e.classList.add("wrong")}
+ $("heard").innerHTML=`<span class="badc">سُمع: «${esc(h)}» — ليست الكلمة، أعد</span>`}
+function tryMatch(t,i,w,end){if(w<0||w>=N)return 0;
+ /* opening letters: the names may come split or merged in any mix («كافهايا عين صاد») */
+ if(W[w].mqj){let pre=0;for(let m=1;m<=5&&i+m<=end;m++){const j=t.slice(i,i+m).join("");if(W[w].mqj.has(j))return m;if(W[w].mqp&&W[w].mqp.has(j))pre=m}if(pre)return pre}
+ /* letter names that arrive late, after the opening letters were already accepted, are passed over */
+ if(w>0&&W[w-1].mqj&&!W[w].mqj&&i<end&&LNRE.test(t[i])){let k=0;while(i+k<end&&k<5&&LNRE.test(t[i+k]))k++;const r=tryMatch(t,i+k,w,end);if(r)return k+r}
+ for(const seq of W[w].alts){if(i+seq.length<=end&&seq.every((x,k)=>same(t[i+k],x)))return seq.length}
+ if(i+1<end&&same(t[i]+t[i+1],W[w].im))return 2;return 0}
+let rp=null,lastTok="",wrongAt=-1,wrongT=0,LASTTXT="",dbgT=null;
+/* a short record of words marked wrong or skipped, with what the recognizer heard: saved with your review, so a wrongly marked word can be looked into */
+function note(k,i){try{const w=W[i];if(!w)return;SR.dbg=SR.dbg||[];SR.dbg.push({t:Date.now(),p:PG,s:w.s,a:w.ay,w:tn(w.im),k,h:String(LASTTXT).trim().split(/\s+/).slice(-8).join(" ")});if(SR.dbg.length>60)SR.dbg.splice(0,SR.dbg.length-60);clearTimeout(dbgT);dbgT=setTimeout(srSave,4000)}catch(e){}}
+let carry="",carrySep=false;
+function process(text,fin,soft){LASTTXT=text;const t=split(text);const cr=!!(carry&&consumed===0&&t.length),crv=carry;if(cr){if(carrySep)t.unshift(carry);else t[0]=carry+t[0];carry=""}if(consumed>t.length)consumed=0;
+ if(cmdT&&Date.now()-cmdT<5000){if(fin){cmdT=0;consumed=0}else consumed=t.length;return}
+ const cm=DRIVE?isCmd("",KB?String(text).slice(cmdLen):text):null;if(cm){cmdT=fin?0:Date.now();if(KB)cmdLen=String(text).length;consumed=(fin&&!KB)?0:t.length;if(cm==="rep")repeatAyah();else if(cm==="ok")markCorrect();else if(cm==="beg")giveStart();else if(cm==="hint")giveHint();else forgot();return}
+ const end=fin?t.length:t.length-1;let i=consumed,flag=false,said=false;
+ /* re-anchor: recognizer revisions can shift word counts; resync on the last matched word */
+ if(i>0&&lastTok&&!(t[i-1]&&same(t[i-1],lastTok))){for(const j of [i-1,i+1,i-2,i+2,i-3]){if(j>0&&j<=end&&same(t[j-1],lastTok)){i=j;break}}}
+ while(i<end&&cur<N){let r=tryMatch(t,i,cur,end);
+  if(r){rp=null;lastTok=t[i+r-1];ok();i+=r;continue}
+  if((cur===START||(W[cur].ay===1&&(cur===0||W[cur-1].s!==W[cur].s)))&&IGN.has(t[i])){i++;continue}
+  /* a letter that slid across the word boundary (الْبَقَرَ تَشَابَهَ → «البقرة شابه»): read the two heard words together against the two real words */
+  if(i>0&&cur>0&&W[cur].nt===1&&W[cur-1].nt===1){const pj=t[i-1]+t[i],tj=tn(W[cur-1].im)+tn(W[cur].im);
+   /* tanween before و merges into it (رَسُولًا وَإِذَا → «رسولو اذا») */
+   const ti=tn(W[cur-1].im),tc=tn(W[cur].im),idw=/ا$/.test(ti)&&/^و/.test(tc)&&pj===ti.slice(0,-1)+tc;
+   if(t[i]!==tn(W[cur].im)&&(idw||pj===tj||pj.replace(/ه/g,"ت")===tj.replace(/ه/g,"ت"))){lastTok=t[i];rp=null;ok();i++;continue}}
+  /* three words written as one (إِن شَاءَ اللَّهُ → «انشاءالله» / «انشالله») */
+  if(cur+2<N&&W[cur].nt===1&&W[cur+1].nt===1&&W[cur+2].nt===1){const c3=tn(W[cur].im)+tn(W[cur+1].im)+tn(W[cur+2].im);if(c3.length>=6&&same(t[i],c3)){lastTok=t[i];ok();ok();ok();i++;rp=null;continue}}
+  if(cur+1<N&&W[cur].nt===1&&W[cur+1].nt===1){const a=tn(W[cur].im),b=tn(W[cur+1].im);const U=x=>x.replace(/[يوى]/g,"ا");if([...(W[cur].wj?[W[cur].wj+W[cur+1].wj]:[]),a+b,a.replace(/ا$/,"")+b,a.replace(/[ياو]$/,"")+b.replace(/^ال(?=[تثدذرزسشصضطظلن])/,""),/* noon merged into a following ل / ر (لَئِن لَّمْ → «لإلم») */a.replace(/ن$/,"")+(/^[لر]/.test(b)?b:"\u0000"),/* «هُوَ» at a stop runs into the word before it (مَتَىٰ هُوَ → «متاه») */(b==="هو"?a+"ه":"\u0000")].some(c=>c.length>=4&&(same(t[i],c)||(c.length>=4&&U(t[i])===U(c))))){lastTok=t[i];ok();if(cur<N)ok();i++;rp=null;continue}}
+  /* a skipped word: you said the next two words of the page in order. That beats "going back", even if the word also appears earlier on the page */
+  if(!(rp!=null&&rp<cur)){let k2=0;for(let k=1;k<=2&&!k2;k++){if(cur+k>=N)break;const q=tryMatch(t,i,cur+k,end);if(q&&i+q<end&&tryMatch(t,i+q,cur+k+1,end))k2=k}
+   if(k2){for(let k=0;k<k2;k++){note("skip",cur);st[cur].s="skip";cur++;paint(cur-1)}if(cur<N)paint(cur);tone(170,.35,"square");flag=false;continue}}
+   /* mid-phrase and this word is one of the next words of the page: wait for the next word before deciding it is a re-read */
+  if(!(rp!=null&&rp<cur)){let fw=false;for(let k=1;k<=2&&!fw;k++){const q=cur+k<N?tryMatch(t,i,cur+k,end):0;if(q&&i+q>=end)fw=true}
+   if(fw&&!fin)break;
+   /* you paused right after it: keep it for your next phrase, which tells whether you skipped a word */
+   if(fw&&soft)break;if(fw&&i===t.length-1&&cur+1<N){carry=t[i];carrySep=true;i++;continue}}
+  /* re-reading earlier words (going back after a mistake) is never a mistake */
+  if(rp!=null&&rp<cur&&(r=tryMatch(t,i,rp,end))){rp++;i+=r;continue}
+  let bk=0;for(let b=1;b<=40&&cur-b>=START;b++){if((r=tryMatch(t,i,cur-b,end))){bk=b;break}}
+  if(bk){rp=cur-bk+1;i+=r;continue}
+  /* going back further than that: a run of two words that match earlier on the page also counts as re-reading */
+  if(!bk&&i+1<end){for(let x=cur-41;x>=START&&!bk;x--){const q=tryMatch(t,i,x,end);if(q&&tryMatch(t,i+q,x+1,end)){rp=x+1;i+=q;bk=1}}if(bk)continue}
+  /* while you are re-reading earlier words, a word the recognizer mangles is not a mistake: keep following along */
+  /* but if the word is one of the next words you have not said yet, you have moved on: stop treating it as re-reading */
+  if(rp!=null&&rp<cur&&(tryMatch(t,i,cur+1,end)||tryMatch(t,i,cur+2,end)))rp=null;
+  if(rp!=null&&rp<cur){let m=0;for(let x=Math.max(START,rp-3);x<Math.min(cur,rp+6)&&!m;x++){const q=tryMatch(t,i,x,end);if(q){rp=x+1;i+=q;m=1}}
+   if(m)continue;if(!fin&&i>=end-1)break;rp++;i++;continue}
+  if(flag&&(r=tryMatch(t,i,cur+1,end))){st[cur].s="err";const p=cur;cur++;paint(p);if(cur<N)paint(cur);flag=false;said=true;if(cur>=N){finish();continue}continue}
+  let sk=0;for(let k=1;k<=2&&!sk;k++){if(cur+k>=N)break;const q=tryMatch(t,i,cur+k,end);if(!q)continue;
+   if((i+q<end&&tryMatch(t,i+q,cur+k+1,end))||(cur+k===N-1&&fin))sk=k}
+  if(sk){for(let k=0;k<sk;k++){note("skip",cur);st[cur].s="skip";cur++;paint(cur-1)}if(cur<N)paint(cur);tone(170,.35,"square");continue}
+  if(!fin){/* only flag mid-phrase when the next two words confirm where you are */
+   let conf=false;if(i+2<end)for(let x=Math.max(START,cur-40);x<=cur&&!conf;x++){const q=tryMatch(t,i+1,x,end);if(q&&tryMatch(t,i+1+q,x+1,end))conf=true}
+   /* the next two words after it are the next two words of the page: you have moved on, so judge this word now instead of waiting (otherwise reading without a pause gets stuck here) */
+   if(!conf&&i+2<end&&cur+2<=N){const q=tryMatch(t,i+1,cur+1,end);if(q&&(cur+2>=N||tryMatch(t,i+1+q,cur+2,end)))conf=true}
+   if(conf){if(!flag){wrong(t[i]);flag=true}i++;continue}break}
+  if(soft&&i===end-1&&cur<N&&tn(W[cur].im).replace(/\s/g,"").startsWith(t[i]))break;
+  /* still in the middle of a multi-part word (ألف… لام… ميم with the long madd): wait */
+  if(soft&&cur<N&&W[cur].alts.some(a=>a.length>end-i&&t.slice(i,end).every((x,k)=>same(x,a[k]))))break;
+  if(fin&&!soft&&i===t.length-1&&/^[وفبلك]$/.test(t[i])){carry=t[i];carrySep=false;i++;continue}
+  /* the first half of a word the recognizer split in two («كالوا | هم»): keep it for the next phrase */
+  if(fin&&!soft&&i===t.length-1&&cur<N&&W[cur].alts.some(a=>a.length>1&&same(t[i],a[0]))){carry=t[i];carrySep=true;i++;continue}
+  if(!flag){wrong(t[i]);flag=true}i++}
+ /* keep the carried piece until the word it belongs to has actually been read */
+ if(cr&&!fin&&i===0&&!carry)carry=crv;
+ consumed=i;if(fin&&!KB&&!soft)consumed=0;
+ if(!flag&&!said&&cur<N)$("heard").textContent="سُمع: "+(text.trim()||"…")}
+let stallT=null;
+/* a voice command said while it is still finding your place: stay on this page and do it (only in driving mode) */
+function findCmd(text,fin){if(!DRIVE||cur>=N)return false;const cm=isCmd("",text);if(!cm)return false;if(!fin)return true;
+ FIND=false;findBtn();sBuf="";consumed=0;if(cm==="rep")repeatAyah();else if(cm==="ok")markCorrect();else if(cm==="beg")giveStart();else if(cm==="hint")giveHint();else forgot();return true}
+function onPartial(text){text=dropAnn(text);clearTimeout(stallT);if(ignore){ignLen=split(text).length;return}if(FIND){if(findCmd(text,false))return;seek(text,false);return}if(cur<N){process(text,false);
+ /* you paused: judge what was heard now instead of waiting for the end of the phrase */
+ if(!KB)stallT=setTimeout(()=>{if(!ignore&&!FIND&&cur<N&&consumed<split(text).length)process(text,true,true)},900)}}
+let cmdT=0,cmdLen=0;
+function onFinal(text){text=dropAnn(text);clearTimeout(stallT);if(ignore){consumed=0;ignLen=0;cmdT=0;return}if(FIND){if(findCmd(text,true))return;seek(text,true);return}if(cur<N)process(text,true);else consumed=0}
+/* find by recitation */
+let FIND=false,Q=null,G=[],GP=[],IDX=new Map(),sBuf="";
+const AYAHKEY=(s,a)=>s*1000+a;
+async function loadQ(){if(Q)return Q;const r=await fetch("quran.json");Q=await r.json();
+ Q.a.forEach((row,ri)=>{split(row[4]).forEach((t,k)=>{const p=G.length;G.push(t);GP.push([ri,k]);let l=IDX.get(t);if(!l)IDX.set(t,l=[]);l.push(p)})});return Q}
+loadQ().catch(()=>{});
+const PRE=new Set(split("اعوذ بالله من الشيطان الرجيم"));
+/* ayahs that are on your pages: searched first, so far fewer words are needed to tell where you are */
+/* built once per search, not once per word looked at (that got slow as more pages went into review) */
+let LOCAL=new Set(),LOCALK="";function localSet(){const j=(PAGES[PG]||{}).j,lk=j+"|"+Object.keys(SR.cards).join(",");if(lk===LOCALK)return;LOCALK=lk;LOCAL=new Set();const ps=new Set(Object.keys(SR.cards).map(Number).filter(x=>PAGES[x]));for(const x of PN)if(PAGES[x].j===j)ps.add(x);for(const pg of ps)for(const line of PAGES[pg].L)for(const it of line)if(it[0]==="w")LOCAL.add(it[4]*1000+it[3])}
+function isLocal(p){if(p<0||p>=G.length)return false;const row=Q.a[GP[p][0]];return LOCAL.has(row[0]*1000+row[1])}
+function locate(q,loc){const votes=new Map();if(loc)localSet();
+ q.forEach((t,i)=>{const l=IDX.get(t);if(!l||(!loc&&l.length>2500))return;for(const p of l){const s=p-i;if(loc&&!isLocal(Math.max(0,s))&&!isLocal(p))continue;votes.set(s,(votes.get(s)||0)+1)}});
+ const cand=[...votes.entries()].sort((a,b)=>b[1]-a[1]).slice(0,40);
+ const res=cand.map(([s])=>{let j=Math.max(0,s),m=0,last=-1,first=-1;for(const t of q){let f=-1;for(let k=j;k<Math.min(G.length,j+3);k++)if(same(t,G[k])){f=k;break}if(f>=0){m++;if(first<0)first=f;last=f;j=f+1}}return{m,first,last}}).filter(r=>r.m);
+ res.sort((a,b)=>b.m-a.m);const best=res[0];if(!best)return null;
+ /* how many different places your last three words fit, word for word (look-alike verses part ways here) */
+ const tl=q.slice(-3),tails=new Set(res.filter(r=>r.last>=2&&tl.every((t,k)=>same(t,G[r.last-2+k]))).map(r=>r.last));
+ const other=res.find(r=>Math.abs(r.last-best.last)>4);return{...best,second:other?other.m:0,tail:tails.size===1&&tails.has(best.last),tails:[...tails],res}}
+/* find-mode record: what the recognizer sent and when (ms after pressing the button), kept in your saved data to see why finding was slow */
+let FT=0;function fnote(text,fin,k){try{SR.fdbg=SR.fdbg||[];if(!FT)FT=Date.now();const h=String(text).trim().split(/\s+/).slice(-10).join(" ");const L=SR.fdbg[SR.fdbg.length-1];if(!k&&L&&!L.k&&!fin&&L.h===h)return;SR.fdbg.push({t:Date.now()-FT,f:fin?1:0,k:k||"",h});if(SR.fdbg.length>50)SR.fdbg.splice(0,SR.fdbg.length-50);clearTimeout(dbgT);dbgT=setTimeout(srSave,4000)}catch(e){}}
+function seek(text,fin){fnote(text,fin);
+ if(!sBuf&&cur<N){let q0=split(text);while(q0.length&&IGN.has(q0[0])&&!tryMatch(q0,0,cur,q0.length))q0.shift();
+  const r0=q0.length>=2?tryMatch(q0,0,cur,q0.length):0;if(r0&&(cur+1>=N||tryMatch(q0,r0,cur+1,q0.length))){FIND=false;findBtn();consumed=0;process(text,fin);return}}
+ if(!Q){$("heard").textContent="جارٍ تحميل نص القرآن…";return}
+ let all=KB?text:(sBuf+" "+text);if(fin&&!KB)sBuf=(sBuf+" "+text).trim();
+ let q=split(all);while(q.length&&PRE.has(q[0]))q.shift();
+ if(q.slice(0,4).join(" ")==="بسم الله الرحمن الرحيم")q=q.slice(4);
+ const qAll=q.slice();q=q.slice(-14);$("heard").textContent="سُمع: "+(q.join(" ")||"…");
+ if(q.length<2)return;
+ /* your own pages first: three words that fit only one place there are enough (two when they are on the page you have open) */
+ const rl=locate(q,true),rg=rl&&locate(q);if(rl&&!(rg&&rg.res.some(r=>Math.abs(r.last-rl.last)>4&&!isLocal(r.last)&&r.m>=rl.m))){const onPage=cur<N&&wordAt(rl.last)&&wordAt(rl.last).p===PG;
+  if((rl.m>=3&&rl.tail&&q.length>=3)||(rl.m>=3&&rl.second<=rl.m-2&&rl.m>=Math.min(q.length,5)*0.6)||(onPage&&rl.m>=2&&rl.m===q.length&&rl.second<rl.m)){found(rl.last,split(text).length,fin,Math.min(rl.first,backAlign(qAll,rl.last)));return}
+  /* word-for-word identical verses (2:47 and 2:122): if one of them is on the page you have open, it is that one */
+  if(q.length>=5&&rl.tails.length>1){const here=rl.tails.find(x=>{const a=wordAt(x);return a&&a.p===PG});if(here!=null){const hr=rl.res.find(r=>r.last===here);found(here,split(text).length,fin,Math.min(hr.first,backAlign(qAll,here)));return}}}
+ if(q.length<3)return;const r=locate(q);if(!r)return;
+ if(r.m>=4&&r.m-r.second>=2&&r.m>=Math.min(q.length,6)*0.6){found(r.last,split(text).length,fin,Math.min(r.first,backAlign(qAll,r.last)))}else if(r.m>=4&&r.second>=r.m-1)$("heard").textContent+=" — يشبه أكثر من موضع، أكمل القراءة"}
+let VIDX=null;function vidx(){if(!VIDX){VIDX=new Map();for(const p of PN){let i=0;for(const line of PAGES[p].L)for(const it of line){if(it[0]!=="w")continue;const key=it[4]*1000+it[3];let l=VIDX.get(key);if(!l)VIDX.set(key,l=[]);l.push({p,i,it});i++}}}return VIDX}
+function wordAt(gp){/* global position -> page + word index in our pages, or null */
+ const [ri,k]=GP[gp],row=Q.a[ri];let off=0;
+ for(const x of vidx().get(row[0]*1000+row[1])||[]){const n=split(x.it[2]).length;if(k<off+n)return{p:x.p,i:x.i};off+=n}return null}
+let lastKey="";
+/* walk back from where you were found to where your recitation really began (the search only looks at the last words) */
+function backAlign(toks,last){let j=last,i=toks.length-1,earliest=last,miss=0;
+ while(i>=0&&j>=0&&miss<3){if(same(toks[i],G[j])){earliest=j;i--;j--;miss=0}
+  else if(j>0&&same(toks[i],G[j-1])){j--;miss++}else if(i>0&&same(toks[i-1],G[j])){i--;miss++}else{i--;j--;miss++}}
+ return earliest}
+async function found(last,ntok,fin,first){const heardQ=sBuf;
+ let nxt=last+1;if(nxt>=G.length)nxt=last;const row=Q.a[GP[last][0]];const name=Q.s[row[0]-1];fnote(row[0]+":"+row[1],1,"found");
+ const where=`${name} · الآية ${AR(row[1])} · الصفحة ${AR(row[2])} · الجزء ${AR(row[3])}`;
+ const loc=wordAt(nxt);const key=row[0]+":"+row[1];if(!loc&&key===lastKey)return;lastKey=key;if(loc){FIND=false;findBtn();sBuf="";lastKey=""}
+ $("found").style.display="block";$("found").innerHTML=`<div>${esc(where)}</div><div class="q">${esc(row[4])}</div>`+(loc?`<div class="okc">تابع القراءة من هنا</div>`:`<div class="badc">هذه الصفحة لم تُضف بعد</div>`);
+ if(!loc)return;
+ /* same page you were already reciting: carry on with what you had, don't start the page over */
+ /* you started again from the top of the page you were on: start the page over (a fresh reading, earlier marks cleared) */
+ const f0=first!=null?wordAt(first):null,restart=loc.p===PG&&f0&&f0.p===PG&&f0.i-START<=3&&cur-START>3;
+ if(restart){reset()}
+ else if(loc.p===PG&&st.some((s,k)=>!W[k].link&&["ok","fix","err","miss","skip","help"].includes(s.s))){
+  const f2=first!=null?wordAt(first):null;let from=f2&&f2.p===loc.p?f2.i:cur;if(from>cur&&from-cur<=3)from=cur;/* the first word or two after resuming may be misheard while it finds you: they still count as read */
+  if(loc.i>cur){for(let k=cur;k<loc.i;k++)if(st[k].s==="pend")st[k].s=k>=from?"ok":"skip";cur=loc.i}
+  else if(loc.i<cur)rp=loc.i;
+  lastTok=G[last];consumed=(fin||KB)?0:ntok;draw();if(cur>=N)finish();return}
+ if(!restart){if(loc.p!==PG)leaveReview();build(loc.p);reset();chips();try{localStorage.setItem("tilawa-page",loc.p)}catch(e){}}
+ /* the words you recited while it was finding your place count as read; only what came before them is "not read" */
+ const fl=first!=null?wordAt(first):null,from=fl&&fl.p===loc.p?(fl.i-START<=3?START:fl.i):fl&&PN.indexOf(fl.p)<PN.indexOf(loc.p)?0:loc.i;
+ for(let k=0;k<loc.i;k++)if(st[k].s!=="pre")st[k].s=k>=from?"ok":"pre";if(from>START){LASTTXT="[start] "+String(heardQ).slice(-60);note("from",from)}cur=loc.i;lastTok=G[last];draw();consumed=(fin||KB)?0:ntok;
+ const e=$("w"+cur);if(e)e.scrollIntoView({block:"center",behavior:"smooth"});
+}
+/* STARTING: the button was pressed but the microphone is not on yet. Words said now are lost, so say so; a short beep marks the moment it starts listening */
+let STARTING=false;function micOn(){if(!STARTING)return;STARTING=false;tone(880,.08);findBtn()}
+function findBtn(){$("find").className="btn find"+(running?" rec":"");$("find").textContent=running?(STARTING?"جارٍ تشغيل الميكروفون…":FIND?"يبحث… (إيقاف)":"إيقاف"):"ابحث بالتلاوة"}
+$("find").onclick=()=>{audioUnlock();if(running||KB&&FIND){stop();FIND=false;findBtn();return}
+ FIND=true;FT=Date.now();fnote("",0,"press");sBuf="";consumed=0;if(KB)$("kb").value="";$("found").style.display="none";
+ $("heard").textContent="اقرأ من أول الصفحة المفتوحة أو من أي موضع من القرآن…";loadQ().catch(()=>{});start();findBtn()}
+/* driving mode */
+let DRIVE=false,ignore=false,ignLen=0;
+function arVoice(){try{return speechSynthesis.getVoices().find(x=>/^ar/i.test(x.lang))||null}catch(e){return null}}
+try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+function say(text){return new Promise(res=>{try{if(!window.speechSynthesis)return res();ignore=true;ignLen=0;const ss=window.speechSynthesis;const busy=ss.speaking||ss.pending;if(busy)ss.cancel();try{ss.resume()}catch(_){}
+ const u=new SpeechSynthesisUtterance(text);u.lang="ar-SA";const v=arVoice();if(v)u.voice=v;u.rate=.85;
+ let fin=false;const end=()=>{if(fin)return;fin=true;setTimeout(()=>{ignore=false;consumed=Math.max(consumed,ignLen);res()},700)};u.onend=end;u.onerror=end;setTimeout(end,2500+text.length*130);setTimeout(()=>{try{ss.speak(u)}catch(_){end()}},busy?150:0)}catch(e){ignore=false;res()}})}
+/* the command is English only ("tell me the next verse"), because Arabic phrases like «لا أذكر» can be part of a verse.
+   An Arabic recognizer writes English in Arabic letters, so the transliterations are matched too. */
+const NX=/(نكست|نيكست|نكسط|نيكسط|نكس ت|نيكس ت)/,VR=/(فيرس|فرس|فيرز|فرز|فيرث|فرث|ورس|فورس|ڤيرس|ڤرس|فيرسي|فيرسز)/,TM=/(تل|تيل|طل) ?(مي|مى|ما)/;
+const HN=/(هينت|هاينت|هينط|هاينط|هِنت|هينتس)/;
+const BG=/(بيقنينق|بيغينينغ|بيجنينج|بيغنينغ|بقنينق|بيجننج|بيقيننق|بيغينين|بيقنين|بيجنين)/;
+const RP=/(ريبيت|ريبت|ربيت|ريبيط|ريبيد|ربيد)/,CR=/(كوركت|كوريكت|كريكت|كوركط|كوريكط|كرِكت|كوريك ت|كور كت|كوريكد|كوركد)/;
+function isCmd(ar,raw){const r=String(raw).replace(/[ً-ٟ]/g,"");const tail=r.split(/\s+/).slice(-8).join(" ");
+ /* Arabic commands (none of these words is in the Quran): صحيح، البداية، ساعدني / تلميح، كرّر، التالية */
+ {const A=" "+split(tail).join(" ")+" ";if(/ صحيح /.test(A))return "ok";if(/ (ال)?بدايه /.test(A))return "beg";if(/ (ساعدني|تلميح) /.test(A))return "hint";if(/ كرر /.test(A))return "rep";if(/ (ال)?تالي(ه)? /.test(A))return "next"}
+ if(/\bcorrect\b/i.test(tail)||CR.test(tail))return "ok";
+ if(/beginning|tell me the begin/i.test(tail)||BG.test(tail))return "beg";
+ if(/\bhint\b/i.test(tail)||HN.test(tail))return "hint";
+ if(/repeat\s*(the\s*|this\s*)?(verse|ayah|aya)/i.test(tail)||(RP.test(tail)&&VR.test(tail)))return "rep";
+ if(/next\s*(verse|ayah|aya)|tell me the next/i.test(tail)||(NX.test(tail)&&(VR.test(tail)||TM.test(tail))))return "next";return null}
+/* the reciter: Yasser al-Dossari, from the app's own files (au/NNN.webm = two mushaf pages; au/idx.json: verse -> [file, start, length, start of each word],
+   word timings from quran.com), so a hint can play just the next words. If the recording can't be played (no connection), the device voice reads the text instead */
+let AIDX=null,ABUF=new Map(),ASRC=null;
+/* the website plays the recitation with an audio element: au/NNN.m4a (same timings as the .webm files) */
+let AEL=null,AELk=0,AELok=false;
+function aelUnlock(){if(AELok)return;try{AEL=AEL||new Audio();AEL.preload="auto";AEL.muted=true;if(!AELk){AEL.src="au/001.m4a";AELk=1}const p=AEL.play();if(p&&p.then)p.then(()=>{AEL.pause();AEL.muted=false;AELok=true},()=>{AEL.muted=false})}catch(e){}}
+function playPiece(k,off,dur){return new Promise((res,rej)=>{if(!AEL){AEL=new Audio();AEL.preload="auto"}AEL.muted=false;let fin=false,iv=0,to=0;
+ const end=ok=>{if(fin)return;fin=true;clearInterval(iv);clearTimeout(to);try{AEL.pause()}catch(_){}AEL.onerror=null;ok===false?rej(0):res()};
+ AEL.onerror=()=>end(false);
+ const go=()=>{try{AEL.currentTime=off}catch(_){}const p=AEL.play();if(p&&p.catch)p.catch(()=>end(false));iv=setInterval(()=>{if(AEL.currentTime>=off+dur-.03)end()},25);to=setTimeout(()=>end(),(dur+6)*1000)};
+ if(AELk!==k){AELk=k;AEL.src="au/"+String(k).padStart(3,"0")+".m4a";AEL.addEventListener("loadedmetadata",go,{once:true});AEL.load()}else if(AEL.readyState>=1)go();else AEL.addEventListener("loadedmetadata",go,{once:true})})}
+async function pageBuf(p){if(ABUF.has(p))return ABUF.get(p);const ab=await (await fetch("au/"+String(p).padStart(3,"0")+".webm")).arrayBuffer();
+ const b=await new Promise((res,rej)=>ac.decodeAudioData(ab,res,rej));ABUF.set(p,b);while(ABUF.size>1)ABUF.delete(ABUF.keys().next().value);return b}
+/* segs: [{s,a,from,to}] — word range in a verse (to not included); no from/to = the whole verse */
+async function recite(segs,text){try{audioUnlock();if(!AIDX)AIDX=await (await fetch("au/idx.json")).json();const plan=[];
+  for(const g of segs){const e=AIDX[g.s*1000+g.a];if(!e)throw 0;const ws=e[3]||[0],t0=g.from?ws[g.from]:0,t1=g.to!=null&&g.to<ws.length?ws[g.to]:e[2];plan.push([e[0],e[1]+t0,Math.max(.2,t1-t0)])}
+  ignore=true;ignLen=0;try{speechSynthesis.cancel()}catch(_){}try{ASRC&&ASRC.stop()}catch(_){}try{AEL&&AEL.pause()}catch(_){}
+  for(const [k,off,dur] of plan){await playPiece(k,off,dur);continue;const buf=await pageBuf(k);
+   await new Promise(res=>{const src=ac.createBufferSource(),g=ac.createGain(),t=ac.currentTime;src.buffer=buf;src.connect(g);g.connect(ac.destination);
+    g.gain.setValueAtTime(1,t+Math.max(0,dur-.04));g.gain.linearRampToValueAtTime(0,t+dur);/* fade the last moment so a cut between words doesn't click */
+    ASRC=src;let fin=false;const end=()=>{if(fin)return;fin=true;if(ASRC===src)ASRC=null;res()};src.onended=end;setTimeout(end,(dur+3)*1000);src.start(0,off,dur)})}
+  await new Promise(r=>setTimeout(r,700));ignore=false;consumed=Math.max(consumed,ignLen)}
+ catch(err){ignore=false;return say(text)}}
+/* the words W[i0..i1) as pieces of verses, for recite() */
+function segsOf(i0,i1){const out=[];for(let i=i0;i<i1&&i<N;i++){const w=W[i],L=out[out.length-1];if(L&&L.s===w.s&&L.a===w.ay&&L.lk===!!w.link&&L.to===w.wp)L.to++;else out.push({s:w.s,a:w.ay,lk:!!w.link,from:w.wp,to:w.wp+1})}return out}
+/* «repeat the verse»: read the whole current verse from its start, then re-reading it from the start is not a mistake */
+async function repeatAyah(){if(cur>=N)return;const s=W[cur].s,a=W[cur].ay,parts=[];
+ for(const x of vidx().get(s*1000+a)||[]){const it=x.it;parts.push(it[2].replace(/[ۖ-ۭ]/g,"").trim())}
+ let f=cur;while(f>START&&W[f-1].s===s&&W[f-1].ay===a)f--;rp=f<cur?f:null;for(let i=cur;i<N&&W[i].s===s&&W[i].ay===a;i++)st[i].help=true;
+ $("heard").innerHTML=`<span class="fixc">قُرئت عليك الآية ${AR(a)}، فأعدها من أولها</span>`;
+ await recite([{s,a}],parts.join(" "))}
+
+/* «tell me the next verse»: read the rest of the verse to you, then keep listening as you repeat it, checking every word */
+/* «that was correct»: the mistakes in this verse and the one before it were not mistakes (read out to you stays as it is) */
+function markCorrect(){const key=i=>W[i].s*1000+W[i].ay,keys=new Set();let k=Math.min(cur,N-1);if(k<0)return;keys.add(key(k));
+ let j=k;while(j>=START&&key(j)===key(k))j--;if(j>=START)keys.add(key(j));let n=0;
+ for(let i=START;i<cur;i++)if(keys.has(key(i))&&["err","miss","skip","fix"].includes(st[i].s)){st[i].s="ok";st[i].tries=0;paint(i);n++}
+ if(cur<N&&st[cur].tries>0){st[cur].tries=0;wrongAt=-1;n++;advance("ok")}
+ tone(660,.15);$("heard").innerHTML=`<span class="okc">${n?"صُحّحت "+AR(n)+" "+(n===1?"كلمة":"كلمات"):"لا أخطاء في هذه الآية أو التي قبلها"}</span>`;bar()}
+/* «tell me the beginning»: the next five words of the verse, shown yellow; the whole hint counts as one yellow in the grade */
+let HINTN=0;async function giveStart(){if(cur>=N)return;const s=W[cur].s,a=W[cur].ay,parts=[];HINTN++;
+ for(let i=cur;i<N&&parts.length<5&&W[i].s===s&&W[i].ay===a&&!W[i].link;i++){parts.push(W[i].im.replace(/[\u06D6-\u06ED]/g,"").trim());if(!st[i].help)st[i].hint=HINTN}
+ $("heard").innerHTML=`<span class="fixc">بداية الآية: ${esc(parts.join(" "))} — أكمل منها</span>`;
+ await recite(segsOf(cur,cur+parts.length),parts.join(" "))}
+/* «give me a hint»: the next two words, shown red; the whole hint counts as one red in the grade */
+async function giveHint(){if(cur>=N)return;const parts=[],lk=!!W[cur].link;HINTN++;
+ /* in the link step (first line of the next page) the hint is gentler: yellow, counted as one yellow */
+ for(let i=cur;i<N&&parts.length<2&&!!W[i].link===lk;i++){parts.push(W[i].im.replace(/[\u06D6-\u06ED]/g,"").trim());if(!st[i].help){if(lk)st[i].hint=HINTN;else{st[i].help=true;st[i].hr=HINTN}}}
+ $("heard").innerHTML=`<span class="${lk?"fixc":"badc"}">تلميح: ${esc(parts.join(" "))}</span>`;await recite(segsOf(cur,cur+parts.length),parts.join(" "))}
+/* in driving mode, say where you are each time a new page starts (page of the juz, juz, surah) */
+const ORDF=["","الأولى","الثانية","الثالثة","الرابعة","الخامسة","السادسة","السابعة","الثامنة","التاسعة","العاشرة","الحادية عشرة","الثانية عشرة","الثالثة عشرة","الرابعة عشرة","الخامسة عشرة","السادسة عشرة","السابعة عشرة","الثامنة عشرة","التاسعة عشرة","العشرون","الحادية والعشرون","الثانية والعشرون","الثالثة والعشرون"];
+const ORDM=["","الأول","الثاني","الثالث","الرابع","الخامس","السادس","السابع","الثامن","التاسع","العاشر","الحادي عشر","الثاني عشر","الثالث عشر","الرابع عشر","الخامس عشر","السادس عشر","السابع عشر","الثامن عشر","التاسع عشر","العشرين","الحادي والعشرين","الثاني والعشرين","الثالث والعشرين","الرابع والعشرين","الخامس والعشرين","السادس والعشرين","السابع والعشرين","الثامن والعشرين","التاسع والعشرين","الثلاثين"];
+let ANN="";function announce(){if(!DRIVE||!running||!PAGES[PG]||!REVIEW||!ANNOK)return;/* never once you have started reciting the page: it would talk over you (and the mic hears it) */if(cur>START||st.some(x=>x.s!=="pend"&&x.s!=="pre"))return;const k=PG+"@"+today();if(ANN===k)return;ANN=k;
+ const f=W.find(w=>!w.link&&st[W.indexOf(w)]&&st[W.indexOf(w)].s!=="pre")||W[0];const jp=JPOS(PG);
+ const txt=`الصفحة ${ORDF[jp]||AR(jp)} من الجزء ${ORDM[PAGES[PG].j]||AR(PAGES[PG].j)}، سورة ${SNAME(f.s)}`;ANNT=split(txt).map(tn);ANNTIME=Date.now();say(txt)}
+/* the microphone can pick up the announcement late: drop any run of three or more of its words (in order) from what was heard */
+let ANNT=null,ANNTIME=0;function dropAnn(text){if(!ANNT||Date.now()-ANNTIME>40000)return text;const raw=String(text).trim().split(/\s+/),keep=[];
+ for(let i=0;i<raw.length;){let j=-1,n=0,k=i;
+  for(let a=0;a<ANNT.length&&k<raw.length;a++){const h=tn(raw[k]);if(h===ANNT[a]||(ANNT[a].length>3&&same(h,ANNT[a]))){n++;k++;j=a}else if(n>0&&a-j>1)break}
+  if(n>=3){i=k;continue}
+  /* a single word of the announcement that got mixed in among your words («ضل من تدعون الصفحة إلا الثامنة»): drop it, unless it is one of the next words of the page */
+  const h=tn(raw[i]);if(h.length>2&&ANNT.includes(h)&&!W.slice(cur,cur+4).some(w=>w&&split(w.im).some(x=>same(h,x)))){i++;continue}
+  keep.push(raw[i]);i++}
+ return keep.join(" ")}
+/* «tell me the next verse»: the reciter reads the rest of the verse you are in, from the word you stopped at */
+async function forgot(){if(cur>=N)return;const s=W[cur].s,a=W[cur].ay,parts=[];let i=cur;
+ while(i<N&&W[i].s===s&&W[i].ay===a){parts.push(W[i].im.replace(/[\u06D6-\u06ED]/g,"").trim());st[i].help=true;i++}
+ $("heard").innerHTML=`<span class="fixc">قُرئ عليك: ${esc(parts.join(" "))} — أعده الآن</span>`;
+ await recite(segsOf(cur,i),parts.join(" "))}
+function driveBtn(){$("drive").textContent=DRIVE?"وضع القيادة: مفعّل":"وضع القيادة";$("drive").className="btn"+(DRIVE?" pri":"")}
+$("drive").onclick=()=>{audioUnlock();DRIVE=!DRIVE;driveBtn();try{localStorage.setItem("tilawa-drive",DRIVE?"1":"")}catch(e){}
+ $("msg").innerHTML=DRIVE?"وضع القيادة: ضع الجهاز في مكان آمن واضغط «ابحث بالتلاوة»، ثم اقرأ. إن أخطأت سمعت تنبيهًا قصيرًا. وإن أردت أن تُقرأ عليك الآية التي أنت فيها من أولها فقل «repeat the verse». وإن نسيت فقل بالإنجليزية «tell me the next verse»، فتُقرأ عليك بقية الآية بصوت الشيخ ياسر الدوسري، ثم تعيدها أنت ويُتحقّق من قراءتك. وفي آخر الصفحة تُقرأ عليك النتيجة وتنتقل إلى الصفحة التالية وحدها.":"";
+ if(DRIVE){say("تَمَّ تَفْعِيلُ وَضْعِ القِيادَةْ");setTimeout(()=>{if(!arVoice())$("msg").innerHTML+=`<br><span class="badc">لا يوجد صوت عربي في هذا الجهاز، فثبّت صوتًا عربيًّا من إعدادات النظام.</span>`},800)}};
+function btn(){findBtn()}
+(async()=>{try{if(window.claude&&window.claude.use){DICT=await window.claude.use("dictation");if(DICT){DICT.onPartial(({text})=>onPartial(text));DICT.onFinal(({text})=>onFinal(text));DICT.onState(({state})=>{running=state==="listening";if(running)micOn();else STARTING=false;btn()})}}}catch(e){DICT=null}})();
+function kbMode(m){KB=true;running=false;btn();const k=$("kb");k.style.display="block";consumed=0;$("msg").innerHTML=m||"الإملاء المباشر غير متاح هنا، فاضغط على المربع، ثم زر الميكروفون 🎤 في لوحة المفاتيح، واقرأ.";setTimeout(()=>{try{k.focus()}catch(_){}},50)}
+$("kb").addEventListener("input",()=>{const v=$("kb").value;onPartial(v);clearTimeout(kbT);kbT=setTimeout(()=>onFinal($("kb").value),1600)});
+/* keep the screen awake while listening (where the browser allows it) */
+let WL=null;async function wake(on){try{if(on){if(!WL&&navigator.wakeLock){WL=await navigator.wakeLock.request("screen");WL.addEventListener("release",()=>{WL=null})}}else if(WL){await WL.release();WL=null}}catch(e){WL=null}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&running)wake(true)});
+function start(){wake(true);audioUnlock();aelUnlock();if(cur>=N)reset();if(KB){kbMode();return}
+ if(DICT){STARTING=true;DICT.start().catch(e=>{running=false;STARTING=false;btn();if(!navigator.onLine){NETWANT=true;netUI();return}$("msg").textContent=String(e&&e.message||e).includes("not_granted")?"لم تسمح باستعمال الميكروفون.":"تعذّر تشغيل الإملاء، فاضغط «ابحث بالتلاوة» مرة أخرى."});running=true;btn();setTimeout(announce,300);return}
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){kbMode();return}
+ rec=new SR();rec.lang="ar-SA";rec.continuous=true;rec.interimResults=true;
+ rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)onFinal(r[0].transcript);else onPartial(r[0].transcript)}};
+ rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed")kbMode();else if(e.error==="network"||!navigator.onLine){NETWANT=true;running=false;btn();netUI()}};
+ rec.onend=()=>{if(running){try{rec.start()}catch(_){}}};rec.onstart=micOn;STARTING=true;running=true;btn();try{rec.start()}catch(_){}setTimeout(announce,300)}
+/* no connection: say so, keep the page and progress, and pick up listening and syncing when it returns */
+let NETWANT=false;function netUI(){const off=!navigator.onLine;let b=$("netbar");if(!b){b=document.createElement("div");b.id="netbar";document.body.prepend(b)}
+ b.hidden=!off;b.textContent="لا يوجد اتصال بالإنترنت — تقدّمك محفوظ على الجهاز، وسأكمل الاستماع وحفظ المراجعة في حسابك حين يعود الاتصال."}
+window.addEventListener("offline",()=>{if(running){NETWANT=true;stop()}netUI()});
+window.addEventListener("online",()=>{netUI();let dirty=0;try{dirty=+localStorage.getItem("tilawa-dirty")||0}catch(e){}if(!srReady)srStart();else if(dirty)srSave();
+ if(NETWANT&&!running){NETWANT=false;$("msg").textContent="عاد الاتصال، أكمل من حيث توقفت.";start()}});
+setTimeout(netUI,500);
+function stop(){running=false;STARTING=false;btn();wake(false);if(DICT){DICT.stop().catch(()=>{});return}try{rec&&rec.stop()}catch(_){}}
+function load(){try{return JSON.parse(localStorage.getItem("tilawa-p"+PG)||"{}")}catch(e){return{}}}
+
+/* ===== spaced repetition (FSRS, the scheduler modern Anki uses) ===== */
+const FW=[0.4872,1.4003,3.7145,13.8206,5.1618,1.2298,0.8975,0.031,1.6474,0.1367,1.0461,2.1072,0.0793,0.3246,1.587,0.2272,2.8755];
+const DEC=-0.5,FAC=19/81;
+let SR={cards:{},weak:{},log:{},cfg:{ret:0.9,max:60},v:1};let srRef=null,srSaving=false,srPend=false,srReady=false,bakRef=null;
+try{const s=localStorage.getItem("tilawa-srs-v1");if(s)SR=Object.assign(SR,JSON.parse(s))}catch(e){}
+/* every page's last change is stamped (m), and a page taken out of review leaves a stamp in SR.del,
+   so the phone's and the laptop's saves are merged page by page instead of one copy overwriting the other */
+let SNAP={};const cj=c=>{const x=Object.assign({},c);delete x.m;return JSON.stringify(x)};
+function snapNow(){SNAP={};for(const p in SR.cards)SNAP[p]=cj(SR.cards[p])}snapNow();
+function stamp(){const now=Date.now();SR.del=SR.del||{};for(const p in SR.cards)if(SNAP[p]!==cj(SR.cards[p])){SR.cards[p].m=now;delete SR.del[p]}for(const p in SNAP)if(!SR.cards[p])SR.del[p]=now;snapNow()}
+const cmpC=(a,b)=>(a.m||0)-(b.m||0)||(a.reps||0)-(b.reps||0)||(a.last??-1)-(b.last??-1);
+function merge(A,B){/* A: this device, B: your account */const o=Object.assign({},B,A),del=Object.assign({},B.del||{});
+ for(const p in A.del||{})del[p]=Math.max(del[p]||0,A.del[p]);o.del=del;
+ const ca=A.cards||{},cb=B.cards||{},cards={};for(const p of new Set([...Object.keys(ca),...Object.keys(cb)])){const a=ca[p],b=cb[p];let c=!a?b:!b?a:cmpC(a,b)>=0?a:b;if(c&&del[p]&&(c.m||0)<=del[p])c=null;if(c)cards[p]=c}o.cards=cards;
+ const weak={};for(const X of [B.weak||{},A.weak||{}])for(const p in X){const w=weak[p]=weak[p]||{};for(const k in X[p])w[k]=Math.max(w[k]||0,X[p][k])}o.weak=weak;
+ const log={};for(const L of [B.log||{},A.log||{}])for(const d in L){const m=log[d]=log[d]||[];for(const e of L[d])if(!m.some(x=>x.t===e.t&&x.p===e.p))m.push(e)}for(const d in log)log[d].sort((x,y)=>(x.t||0)-(y.t||0));o.log=log;
+ const dbg=(B.dbg||[]).slice();for(const e of A.dbg||[])if(!dbg.some(x=>x.t===e.t&&x.w===e.w&&x.k===e.k))dbg.push(e);dbg.sort((x,y)=>x.t-y.t);o.dbg=dbg.slice(-60);
+ o.fdbg=A.fdbg||B.fdbg;o.cfg=A.cfg||B.cfg;o._t=Math.max(A._t||0,B._t||0);delete o.fix1;delete o.fix2;return o}
+/* read your account and merge it in (before every save, and when you come back to the app) */
+async function pull(){stamp();const snap=await Promise.race([srRef.get(),new Promise((_,j)=>setTimeout(()=>j("t"),10000))]);const d=snap&&(snap.data?snap.data():snap);if(!d||!d.s)return false;
+ const before=JSON.stringify(SR.cards);SR=merge(SR,JSON.parse(d.s));snapNow();try{localStorage.setItem("tilawa-srs-v1",JSON.stringify(SR))}catch(e){}
+ if(JSON.stringify(SR.cards)!==before&&PN.length){srsUI();chips()}return true}
+/* a copy of everything once a day, kept for 7 days, in case something ever goes wrong */
+function backup(){try{const d=today();if(!bakRef||SR.bak===d)return;SR.bak=d;bakRef(d%7).set({s:JSON.stringify(SR),t:Date.now(),day:d}).catch(()=>{SR.bak=0})}catch(e){}}
+/* progress is saved on this device first; what has not reached your account yet is sent when the connection returns */
+function srSave(){stamp();SR._t=Date.now();try{localStorage.setItem("tilawa-srs-v1",JSON.stringify(SR));localStorage.setItem("tilawa-dirty",String(SR._t))}catch(e){}
+ if(!srRef||!srReady||!navigator.onLine)return;if(srSaving){srPend=true;return}srSaving=true;const sent=SR._t;
+ pull().then(()=>srRef.set({s:JSON.stringify(SR),t:Date.now()})).then(()=>{try{if(localStorage.getItem("tilawa-dirty")===String(sent))localStorage.removeItem("tilawa-dirty")}catch(e){}backup()}).catch(e=>{ghState(e&&e.status===401?"bad":"err")}).finally(()=>{srSaving=false;if(srPend){srPend=false;srSave()}})}
+function srStart(){if(!srRef||srReady)return;pull().then(had=>{srReady=true;let dirty=0;try{dirty=+localStorage.getItem("tilawa-dirty")||0}catch(e){}if(!had||dirty)srSave();else backup();if(PN.length){srsUI();chips()}
+ ghState("ok")}).catch(e=>{ghState(e&&e.status===401?"bad":"err")})}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||!srRef||!navigator.onLine)return;if(!srReady)srStart();else if(!srSaving)pull().catch(()=>{})});
+const today=()=>{const d=new Date(Date.now()-4*3600e3);return Math.floor((d-d.getTimezoneOffset()*60000)/864e5)};/* a new day starts at 4am, like Anki */
+const clampD=d=>Math.min(10,Math.max(1,d));
+const D0=g=>clampD(FW[4]-(g-3)*FW[5]);
+function ivl(S){const r=SR.cfg.ret||0.9;return Math.min(SR.cfg.max||60,Math.max(1,Math.round(S/FAC*(Math.pow(r,1/DEC)-1))))}
+function fsrs(c,g,t){/* returns the new card after grade g (1 again, 2 hard, 3 good, 4 easy) on day t */
+ const n=Object.assign({},c);
+ if(!c.S){n.S=FW[g-1];n.D=D0(g)}
+ else{const el=Math.max(0,t-(c.last??t)),R=Math.pow(1+FAC*el/c.S,DEC);
+  let D=c.D-FW[6]*(g-3);D=clampD(FW[7]*D0(3)+(1-FW[7])*D);
+  n.S=g===1?FW[11]*Math.pow(c.D,-FW[12])*(Math.pow(c.S+1,FW[13])-1)*Math.exp(FW[14]*(1-R))
+   :c.S*(Math.exp(FW[8])*(11-c.D)*Math.pow(c.S,-FW[9])*(Math.exp(FW[10]*(1-R))-1)*(g===2?FW[15]:1)*(g===4?FW[16]:1)+1);
+  n.D=D}
+ n.last=t;n.due=t+(g===1?1:ivl(n.S));
+ /* reviewed before it was due: a good/easy reading restarts its whole interval from today, and hard never brings it closer */
+ if(c.due!=null&&t<c.due&&g>=2){const was=c.due-(c.last??t);n.due=Math.max(n.due,g>=3?t+Math.max(1,was):c.due);if(g>=3&&n.due<=c.due)n.due=c.due+1}
+ /* a good/easy grade always gives a longer gap than last time (at least one more day; easy two) */
+ if(c.S&&g>=3&&c.due!=null&&c.last!=null){const prevIv=Math.max(1,c.due-c.last),mx=SR.cfg.max||60;n.due=Math.max(n.due,t+Math.min(mx,prevIv+(g===4?2:1)))}
+ n.reps=(c.reps||0)+1;if(g===1)n.lapses=(c.lapses||0)+1;n.g=g;return n}
+const level=c=>!c?0:c.g||(c.lvl?c.lvl+1:3);/* a page sits in the group of its last grade *//* the level you chose until the first real review, then from memory strength */
+const isDue=p=>{const c=SR.cards[p];return !!c&&c.due<=today()};
+function dueList(off){const t=today()+(off||0),t0=today();return Object.keys(SR.cards).map(Number).filter(p=>PAGES[p]&&SR.cards[p].due<=t&&!(off&&SR.cards[p].last===t0&&(SR.cards[p].reps||0)>1)&&!DONE.has(p)).sort((a,b)=>SR.cards[a].due-SR.cards[b].due||SR.cards[a].S-SR.cards[b].S)}
+/* mark pages as memorized: weak/medium/strong start like a first Hard/Good/Easy, spread over the coming days so they don't all fall due together */
+/* add a page with a starting grade; a whole section is spread over the coming days so it doesn't all fall due at once */
+function markPage(p,g,spread){if(!g){delete SR.cards[p];return}const t=today();const c=fsrs({},g,t);const iv=Math.max(1,ivl(c.S));c.due=t+(spread?Math.floor(Math.random()*iv):iv);c.last=c.due-iv;SR.cards[p]=c}
+/* grade a page you are already reviewing without reciting it, or push it back */
+function rateNow(p,g){const c=SR.cards[p];if(!c)return markPage(p,g);SR.cards[p]=fsrs(c,g,today())}
+function postpone(p,d){const c=SR.cards[p];if(c)c.due=Math.max(c.due,today())+d}
+/* grade a finished page from how it went */
+/* سهل: a page read clean (no yellow, no red) two times in a row */
+function cleanNow(){return !st.some(s=>["err","fix","miss","skip","help","hint"].includes(s.s))}
+function wasClean(p){const c=SR.cards[p];if(c&&c.clean!=null)return c.clean;let last=null;
+ for(const d of Object.keys(SR.log||{}).sort((a,b)=>a-b))for(const e of SR.log[d])if(e.p===p&&!e.part&&!e.vis)last=e;return !!last&&last.m===0&&last.ok===last.w}
+function autoGrade(){const n=k=>st.filter(s=>s.s===k).length;const sev=n("miss")+n("skip")+n("err")+st.filter(s=>s.s==="help"&&!s.hr).length+new Set(st.filter(s=>s.s==="help"&&s.hr).map(s=>s.hr)).size,fx=n("fix")+new Set(st.filter(s=>s.s==="hint").map(s=>s.hint)).size;
+ return sev>=2||(sev===1&&fx>=2)?1:sev===1||fx>=3?2:3}
+function review(p,g){const c=SR.cards[p];const prev=JSON.parse(JSON.stringify(c));SR.cards[p]=fsrs(c,g,today());srSave();return prev}
+function addFromSess(i,g){const x=SESS[i];if(!x)return;x.added=1;if(x.auto)x.ag=g;else if(x.add)g=Math.min(g,x.add===1?1:x.add===2?2:4);const c=fsrs({},g,x.day);SR.cards[x.p]=c;srSave();renderSess(false);srsUI();chips()}
+function regrade(i,g){const x=SESS[i];if(!x)return;if(!x.prev){if(!SR.cards[x.p])return;x.prev=JSON.parse(JSON.stringify(SR.cards[x.p]))}SR.cards[x.p]=fsrs(x.prev,g,x.day);x.g=g;srSave();renderSess(false);srsUI()}
+const GL={1:"أعد",2:"صعب",3:"جيد",4:"سهل"};
+/* today's review queue */
+let REVIEW=false;
+/* going to another page yourself (search, arrows, page list) leaves the review: you read on from there, and come back with the review button */
+function leaveReview(){if(!REVIEW)return;REVIEW=false;REVDONE=false;try{revbar()}catch(e){}}
+/* AHEAD=1 while reviewing tomorrow's pages today */
+let AHEAD=0,DONE=new Set();/* pages already done in this review run, so a page graded «أعد» or left ungraded doesn't come straight back */
+function reviewNext(){const q=dueList(AHEAD).filter(p=>p!==PG);return q[0]}
+let REVDONE=false;
+function revbar(){const b=$("revbar");
+ if(SARD!=null&&!REVIEW){const x=SARDX,k=x.p.indexOf(PG);b.style.display="block";b.innerHTML=SARDDONE?`<span class="okc">انتهى سرد ${x.t}، ما شاء الله</span>`:`سرد ${x.t}: الصفحة ${AR(k+1)} من ${AR(x.p.length)}`;return}
+ if(!REVIEW){if(REVDONE){b.style.display="block";b.innerHTML=`<span class="okc">انتهت ${AHEAD?"مراجعة الغد":"مراجعة اليوم"}، ما شاء الله</span>`}else b.style.display="none";return}const left=dueList(AHEAD).length;b.style.display="block";b.innerHTML=left?`${AHEAD?"مراجعة الغد":"مراجعة اليوم"}: بقيت ${left===1?"صفحة واحدة":left===2?"صفحتان":AR(left)+" "+(left<11?"صفحات":"صفحة")}`:`<span class="okc">انتهت ${AHEAD?"مراجعة الغد":"مراجعة اليوم"}، ما شاء الله</span>`}
+function todayBtn(){const n=dueList().length,m=dueList(1).length;$("today").className="btn today"+(n?" has":"");$("today").innerHTML=n||!m?`مراجعة اليوم${n?`<span class="cnt">${AR(n)}</span>`:""}`:`مراجعة الغد<span class="cnt" style="background:var(--muted)">${AR(m)}</span>`}
+$("today").onclick=()=>startReview(dueList().length?0:1);
+/* SARD: recite a whole section straight through, page after page (links included), each page graded as you go */
+let SARD=null,SARDDONE=false,SARDX=null;
+function startSard(si){const x=typeof si==="object"?si:SECT[si];if(!x)return;SARDX=x;closeDrawer();closePop&&closePop();REVIEW=false;REVDONE=false;SARD=si;SARDDONE=false;SESS=[];renderSess();
+ const p=x.p[0];build(p);reset();chips();navBtns();revbar();try{localStorage.setItem("tilawa-page",p)}catch(e){}$("page").scrollIntoView({block:"start",behavior:"smooth"});
+ if($("page").classList.contains("hide")===false)mode(true);if(!running)$("find").click()}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-sard]");if(b){e.stopPropagation();startSard(+b.dataset.sard)}},true);
+function startReview(off){SARD=null;SARDDONE=false;DONE=new Set();REVDONE=false;const q=dueList(off);if(!q.length){$("srs").open=true;$("srs").scrollIntoView({behavior:"smooth"});return}
+ AHEAD=off;REVIEW=true;SESS=[];renderSess();const p=q[0];PREVP=-9;build(p);reset();chips();navBtns();revbar();try{localStorage.setItem("tilawa-page",p)}catch(e){}$("page").scrollIntoView({block:"start",behavior:"smooth"});
+ if(!running&&$("page").classList.contains("hide")===false)mode(true);if(!running)$("find").click()}
+/* panel */
+let FILT=0;
+/* upcoming reviews, like Anki: how many pages fall due each day (pages already overdue are counted today) */
+let FCN=7,FCSEL=null;const WD=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+function forecast(){const t=today(),by={};for(const p in SR.cards){const c=SR.cards[p];const o=Math.max(0,c.due-t);if(o<FCN)(by[o]=by[o]||[]).push(+p)}
+ const done=new Set();for(const e of (SR.log||{})[t]||[])if(!e.part&&e.k==="r")done.add(e.p);
+ const mx=Math.max(1,...Object.values(by).map(a=>a.length));let tot=0;
+ const day=o=>{const d=new Date();d.setDate(d.getDate()+o);return o===0?"اليوم":o===1?"غدًا":FCN<=7?WD[d.getDay()]:WD[d.getDay()]+" "+AR(d.getDate())+"/"+AR(d.getMonth()+1)};
+ const lab=o=>FCN<=7?day(o):o===0?"اليوم":o%7===0?(()=>{const d=new Date();d.setDate(d.getDate()+o);return AR(d.getDate())+"/"+AR(d.getMonth()+1)})():"";
+ $("fcast").innerHTML=`<div class="fc${FCN>7?" m":""}">${[...Array(FCN)].map((_,o)=>{const n=(by[o]||[]).length;tot+=n;
+  return `<button class="fb${FCSEL===o?" on":""}" data-o="${o}"><span class="fn">${n?AR(n):""}</span><span class="fbar" style="height:${Math.round(n/mx*100)}%"></span><span class="fl">${lab(o)}</span></button>`}).join("")}</div>
+  <div class="small fct">المجموع: ${AR(tot)} صفحة · المعدّل ${AR(Math.round(tot/FCN*10)/10)} في اليوم</div>`;
+ $("fcast").querySelectorAll(".fb").forEach(b=>b.onclick=()=>{FCSEL=FCSEL===+b.dataset.o?null:+b.dataset.o;forecast()});
+ const ps=FCSEL!=null?(by[FCSEL]||[]).sort((a,b)=>a-b):null;
+ $("fcDay").innerHTML=ps==null?"اضغط على يوم لترى صفحاته.":ps.length?`<b>${day(FCSEL)}:</b> `+ps.map(p=>`<span class="fcp">${AR(JPOS(p))} من الجزء ${AR(PAGES[p].j)} <small>(ص ${AR(p)})</small></span>`).join(" · "):`<b>${day(FCSEL)}:</b> لا مراجعة`}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-fc]");if(!b)return;FCN=+b.dataset.fc;FCSEL=null;document.querySelectorAll("[data-fc]").forEach(x=>x.classList.toggle("on",x===b));forecast()});
+function srsUI(){todayBtn();revbar();logUI();try{forecast()}catch(e){}{const n=Object.keys(SR.cards).length,dq=dueList().length;$("srsMeta").textContent=n?`مستحقة اليوم: ${AR(dq)} · صفحات في المراجعة: ${AR(n)}`:"علّم صفحات حفظك لتبدأ المراجعة"}
+ const t=today(),q=dueList();
+ $("dueList").innerHTML=q.length?q.map(p=>{const w=SR.weak[p]||{},wk=Object.entries(w).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>{const[s,a]=k.split(":");return `${s!=="2"&&s!=="18"?SNAME(+s)+" ":""}${AR(a)}${v>1?"×"+AR(v):""}`});
+  return `<div class="due-row"><span><b>الصفحة ${AR(p)}</b> <span class="small">${t-SR.cards[p].due>0?"متأخرة "+AR(t-SR.cards[p].due)+" يوم":""}</span></span><span class="wk">${wk.length?"مواضع الخطأ: الآية "+wk.join("، "):""}</span></div>`}).join(""):`<div class="small">لا شيء مستحق اليوم.${Object.keys(SR.cards).length?"":" علّم صفحات حفظك أولًا من الأسفل."}</div>`;
+ {const tm=dueList(1).filter(p=>SR.cards[p].due===t+1);if(tm.length)$("dueList").innerHTML+=`<div class="row" style="margin-top:8px"><button class="btn" id="aheadBtn">راجع صفحات الغد الآن (${AR(tm.length)})</button></div><div class="small" style="text-align:center">${tm.map(p=>"ص "+AR(p)).join("، ")}</div>`;
+  const ab=$("aheadBtn");if(ab)ab.onclick=()=>startReview(1)}
+ $("memGrid").innerHTML=SECT.map((x,si)=>`<div class="mg"><div class="st"><span>${x.t}</span><span><button data-sard="${si}">سرد</button> <button data-sec="${si}">القسم كله</button></span></div><div class="cells">${x.p.map(p=>{const c=SR.cards[p],l=level(c),d=c?c.due-t:0;
+  const jp=JPOS(p);return `<button class="mc${l?" l"+l:""}${c&&d<=0?" due":""}${jp%5===0?" m5":""}" data-p="${p}"><span class="jp">${AR(jp)}</span><span class="mp">${AR(p)}</span><small>${c?(d<=0?"اليوم":"بعد "+AR(d)):"—"}</small></button>`}).join("")}</div></div>`).join("");
+ $("memGrid").querySelectorAll(".mc").forEach(b=>b.onclick=e=>{e.stopPropagation();popFor(b,[+b.dataset.p],`الصفحة ${AR(+b.dataset.p)} · ${AR(JPOS(+b.dataset.p))} من الجزء`)});
+ $("memGrid").querySelectorAll("[data-sec]").forEach(b=>b.onclick=e=>{e.stopPropagation();const x=SECT[+b.dataset.sec];popFor(b,x.p,`${x.t} كله`)});
+ /* filters: show which pages are in each level */
+ const cnt=l=>Object.keys(SR.cards).filter(p=>level(SR.cards[p])===l).length,dc=dueList().length;
+ $("filt").innerHTML=[[0,"الكل",""],[1,"أعد",cnt(1)],[2,"صعب",cnt(2)],[3,"جيد",cnt(3)],[4,"سهل",cnt(4)],["d","مستحقة اليوم",dc]].map(([k,t,n])=>`<button data-f="${k}" class="${String(FILT)===String(k)?"on":""}">${t}${n!==""?`<span class="n">${AR(n)}</span>`:""}</button>`).join("");
+ $("filt").querySelectorAll("button").forEach(b=>b.onclick=()=>{const k=b.dataset.f;FILT=k==="d"?"d":+k;srsUI()});
+ if(FILT)$("memGrid").querySelectorAll(".mc").forEach(b=>{const c=SR.cards[+b.dataset.p];const keep=FILT==="d"?c&&c.due<=t:level(c)===FILT;b.classList.toggle("dim",!keep)});
+ const u=$("undoBtn");u.hidden=!UNDO;u.onclick=()=>{if(!UNDO)return;SR.cards=JSON.parse(UNDO);UNDO=null;try{localStorage.removeItem("tilawa-srs-undo")}catch(e){}srSave();srsUI();chips()}}
+/* undo for the last change to your pages (kept until the next change, also across reloads) */
+let UNDO=null;try{UNDO=localStorage.getItem("tilawa-srs-undo")}catch(e){}
+function snap(){UNDO=JSON.stringify(SR.cards);try{localStorage.setItem("tilawa-srs-undo",UNDO)}catch(e){}}
+
+
+/* reading log: what you recited each day */
+function dayName(d){try{return AR(new Date(d*864e5).toLocaleDateString("ar",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long"}))}catch(e){return String(d)}}
+const PL=n=>n===1?"صفحة واحدة":n===2?"صفحتان":AR(n)+(n%100>=3&&n%100<=10?" صفحات":" صفحة");
+function logUI(){const L=SR.log||{},t=today(),days=Object.keys(L).map(Number).sort((a,b)=>b-a);const B=$("logBody");if(!B)return;
+ const pagesOf=d=>(L[d]||[]).length,wordsOf=d=>(L[d]||[]).reduce((a,x)=>a+x.w,0);
+ let streak=0;for(let d=t;L[d]&&L[d].length;d--)streak++;if(!streak&&L[t-1])for(let d=t-1;L[d]&&L[d].length;d--)streak++;
+ const wk=[0,1,2,3,4,5,6].reduce((a,k)=>a+pagesOf(t-k),0);
+ $("logMeta").textContent=days.length?`اليوم: ${pagesOf(t)?PL(pagesOf(t)):"لا شيء بعد"} · أيام متتالية: ${AR(streak)}`:"لم تُسجَّل قراءة بعد";
+ const kind={r:"مراجعة",s:"سرد",f:"قراءة"};
+ B.innerHTML=days.length?`<div class="logstats"><div><b>${AR(pagesOf(t))}</b>صفحات اليوم</div><div><b>${AR(wk)}</b>صفحات هذا الأسبوع</div><div><b>${AR(streak)}</b>أيام متتالية</div></div>`+
+  days.slice(0,60).map(d=>{const es=L[d];const uniq=[...new Set(es.map(x=>x.p))];
+   return `<div class="logday"><div class="lh"><span>${d===t?"اليوم":d===t-1?"أمس":dayName(d)}</span><small>${PL(es.length)} · ${AR(wordsOf(d))} كلمة</small></div>
+    <div class="lp">${es.map(x=>`<span class="${x.g?"g"+x.g:""}" title="${kind[x.k]||""}">ص ${AR(x.p)}${x.part?" (جزء)":""}${x.m?` · ${AR(x.m)} خطأ`:""}${x.g?" · "+GL[x.g]:""}</span>`).join("")}</div></div>`}).join(""):`<div class="small">ستظهر هنا كل صفحة تُنهيها، يومًا بيوم.</div>`}
+
+/* the small menu that opens on a page (or a whole section) */
+function popFor(anchor,pages,title){const P=$("pop"),one=pages.length===1,c=one?SR.cards[pages[0]]:null,l=level(c),t=today();
+ const status=one?(c?`آخر تقييم: ${GL[l]} · ${c.due<=t?"مستحقة اليوم":"التالية بعد "+AR(c.due-t)+" يوم"}`:"ليست في المراجعة"):`${AR(pages.filter(p=>SR.cards[p]).length)} من ${AR(pages.length)} في المراجعة`;
+ const any=pages.some(p=>SR.cards[p]);
+ const gb=[1,2,3,4].map(g=>`<button class="o${g}${one&&l===g?" cur":""}" data-g="${g}">${GL[g]}</button>`).join("");
+ P.innerHTML=`<div class="pt">${title}<small>${status}</small></div>`+(one?`<div class="opts"><button class="now" data-now="1">راجعها الآن</button></div>`:"")+
+  `<div class="lab">${one&&c?"قيّمها الآن دون قراءة":"أضفها بتقييم"}</div><div class="opts g4">${gb}</div>`+
+  (any?`<div class="lab">أجّل المراجعة</div><div class="opts g3">${[[1,"يومًا"],[3,"٣ أيام"],[7,"أسبوعًا"]].map(([d,t])=>`<button data-d="${d}">${t}</button>`).join("")}</div><div class="opts"><button class="rm" data-rm="1">إزالة من المراجعة</button></div>`:"");
+ P.hidden=false;const r=anchor.getBoundingClientRect(),pw=P.offsetWidth,ph=P.offsetHeight;
+ let x=Math.min(Math.max(8,r.left+r.width/2-pw/2),innerWidth-pw-8),y=r.bottom+6;if(y+ph>innerHeight-8)y=Math.max(8,r.top-ph-6);y=Math.min(Math.max(8,y),innerHeight-ph-8);P.style.left=x+"px";P.style.top=y+"px";
+ const done=()=>{srSave();closePop();srsUI();chips()};
+ P.querySelectorAll("[data-g]").forEach(b=>b.onclick=e=>{e.stopPropagation();snap();const g=+b.dataset.g;pages.forEach(p=>SR.cards[p]?rateNow(p,g):markPage(p,g,!one));done()});
+ /* open the page and start listening: read it now, graded as a review */
+ P.querySelectorAll("[data-now]").forEach(b=>b.onclick=e=>{e.stopPropagation();closePop();setSec(null);go(pages[0]);setTimeout(()=>{if(!running)$("find").click()},150)});
+ P.querySelectorAll("[data-d]").forEach(b=>b.onclick=e=>{e.stopPropagation();snap();pages.forEach(p=>postpone(p,+b.dataset.d));done()});
+ P.querySelectorAll("[data-rm]").forEach(b=>b.onclick=e=>{e.stopPropagation();
+  if(!one&&b.dataset.arm!=="1"){b.dataset.arm="1";b.classList.add("warn");b.textContent="اضغط مرة أخرى لإزالة القسم كله";return}
+  snap();pages.forEach(p=>markPage(p,0));done()})}
+function closePop(){$("pop").hidden=true}
+document.addEventListener("click",e=>{if(!$("pop").hidden&&!$("pop").contains(e.target))closePop()});
+addEventListener("scroll",()=>{if(!$("pop").hidden)closePop()},{passive:true});
+/* sync through your private GitHub folder (ibrahimajjawi/tilawa-data, file progress.json). Every save is a new version there, so the history is the backup.
+   The key is pasted once on each device and stays only on that device. */
+const GH={api:"https://api.github.com/repos/ibrahimajjawi/tilawa-data/contents/progress.json"};let GHSHA=null;
+function ghTok(){try{return localStorage.getItem("tilawa-gh")||""}catch(e){return""}}
+const b64e=x=>{const b=new TextEncoder().encode(x);let s="";for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(s)};
+const b64d=x=>new TextDecoder().decode(Uint8Array.from(atob(String(x).replace(/\s/g,"")),c=>c.charCodeAt(0)));
+function ghReq(method,body){return fetch(GH.api+(method==="GET"?"?t="+Date.now():""),{method,cache:"no-store",headers:Object.assign({Authorization:"Bearer "+ghTok(),Accept:"application/vnd.github+json"},body?{"Content-Type":"application/json"}:{}),body:body?JSON.stringify(body):undefined})}
+function ghErr(r){const e=new Error("github "+r.status);e.status=r.status;return e}
+const ghRef={async get(){const r=await ghReq("GET");if(r.status===404){GHSHA=null;return null}if(!r.ok)throw ghErr(r);const j=await r.json();GHSHA=j.sha;return{s:b64d(j.content)}},
+ async set(d){const put=s=>ghReq("PUT",Object.assign({message:"progress "+new Date().toISOString().slice(0,16),content:b64e(s)},GHSHA?{sha:GHSHA}:{}));
+  let r=await put(d.s);
+  /* changed on the other device since this one read it: read and merge again, then save the merged copy */
+  if(r.status===409||r.status===422){await pull();r=await put(JSON.stringify(SR))}
+  if(!r.ok)throw ghErr(r);const j=await r.json();GHSHA=j.content&&j.content.sha;ghState("ok")}};
+function ghState(k,extra){const m={ok:"المراجعة متزامنة عبر مجلدك الخاص على GitHub، فتظهر على الجوال والحاسوب.",bad:"مفتاح GitHub غير صالح أو انتهت مدته؛ اضغط «إعداد المزامنة» وألصق مفتاحًا جديدًا.",off:"التقدّم محفوظ على هذا الجهاز فقط. اضغط «إعداد المزامنة» لربطه بالجوال والحاسوب.",err:"تعذّرت المزامنة الآن، وسأعيد المحاولة؛ تقدّمك محفوظ على الجهاز."};
+ const el=$("sync");if(el)el.textContent=m[k]+(extra||"");const b=$("ghbar");if(b)b.hidden=k==="ok"}
+function ghStart(){if(!ghTok()){ghState("off");return}srRef=ghRef;bakRef=null;srReady=false;srStart()}
+setTimeout(ghStart,0);
+$("ghOpen").onclick=()=>{const b=$("ghbox");b.hidden=!b.hidden};
+$("ghSave").onclick=async()=>{const v=$("ghTok").value.trim();if(!v){$("ghMsg").textContent="الصق المفتاح أولًا.";return}
+ try{localStorage.setItem("tilawa-gh",v)}catch(e){$("ghMsg").textContent="تعذّر حفظ المفتاح على هذا الجهاز.";return}
+ $("ghMsg").textContent="أجرّب الاتصال…";let r;try{r=await ghReq("GET")}catch(e){$("ghMsg").textContent="لا اتصال بالإنترنت أو أن GitHub محجوب (أضف api.github.com إلى المواقع المسموحة).";return}
+ if(r.ok||r.status===404){$("ghMsg").textContent="تمّ: المزامنة تعمل على هذا الجهاز.";$("ghTok").value="";ghStart()}
+ else{try{localStorage.removeItem("tilawa-gh")}catch(e){}$("ghMsg").textContent=r.status===401?"المفتاح غير صحيح، انسخه كاملًا مرة أخرى.":"المفتاح لا يصل إلى مجلد tilawa-data (رمز "+r.status+")."}};
+$("ghForget").onclick=()=>{try{localStorage.removeItem("tilawa-gh")}catch(e){}srRef=null;srReady=false;ghState("off");$("ghMsg").textContent="حُذف المفتاح من هذا الجهاز."};
+$("ghImpBtn").onclick=()=>{let d;try{d=JSON.parse($("ghImp").value.trim());if(d&&typeof d.s==="string")d=JSON.parse(d.s)}catch(e){$("ghImpMsg").textContent="النص المنسوخ غير كامل؛ انسخه مرة أخرى.";return}
+ if(!d||!d.cards){$("ghImpMsg").textContent="هذا ليس تقدّم التطبيق.";return}
+ SR=merge(SR,d);try{localStorage.setItem("tilawa-srs-v1",JSON.stringify(SR))}catch(e){}srSave();if(PN.length){srsUI();chips()}
+ $("ghImp").value="";$("ghImpMsg").textContent="تمّ الدمج: "+AR(Object.keys(SR.cards).length)+" صفحة في المراجعة."};
+/* a reminder at the top while this device is not linked */
+{const b=document.createElement("div");b.id="ghbar";b.hidden=!!ghTok();b.style.cssText="background:#0f5c45;color:#fff;padding:8px 12px;text-align:center;cursor:pointer;font-size:15px";
+ b.textContent="المزامنة غير مفعّلة على هذا الجهاز — اضغط هنا لإعدادها";b.onclick=()=>{$("srs").open=true;$("ghbox").hidden=false;$("ghbox").scrollIntoView({block:"center"})};document.body.prepend(b)}
+
+
+function skipLink(){if(!LINK)return;for(const x of LINK.line)if(x.e==null&&st[x.i].s==="pend")st[x.i].s="pre";cur=N;finish()}
+let SESS=[];
+function finish(){const pi=W.map((w,i)=>i).filter(i=>!W[i].link),good=pi.filter(i=>st[i].s==="ok").length,pre=pi.filter(i=>st[i].s==="pre").length,NN=pi.length-pre,base=(secOf(PG)||{}).nocount?0:W.filter(w=>!w.link&&w.s<FROM(PG)).length;
+ const bad=W.map((w,i)=>[w,st[i]]).filter(([,s])=>s.s!=="ok"&&s.s!=="pre").map(([w,s])=>({d:w.d,ay:w.ay,s:s.s==="help"&&s.hr?"hr":s.s,h:s.heard||"",link:!!w.link}));
+ const carry=LINK?LINK.line.filter(x=>x.e==null).map(x=>st[x.i].s):null,linkP=LINK&&LINK.p;
+ const S=load();if(pre===base){S.best=Math.max(S.best||0,good);S.last=good}try{localStorage.setItem("tilawa-p"+PG,JSON.stringify(S))}catch(e){}
+ const hidden=$("page").classList.contains("hide"),full=pre===base;let g=0,prev=null;
+ if(full&&hidden&&SR.cards[PG]){g=autoGrade();const pf=cleanNow();if(pf&&g===3&&wasClean(PG))g=4;prev=review(PG,g);SR.cards[PG].clean=pf}
+ if(full&&hidden){const wk=SR.weak[PG]=SR.weak[PG]||{};bad.filter(b=>b.s!=="fix").forEach(b=>{const k=W.find(w=>w.d===b.d&&w.ay===b.ay);const key=(k?k.s:0)+":"+b.ay;wk[key]=(wk[key]||0)+1});srSave()}
+ if(REVIEW&&hidden)DONE.add(PG);/* reading with the text shown is not a review */
+ {const d=today();SR.log=SR.log||{};const L=SR.log[d]=SR.log[d]||[];L.push({p:PG,w:NN,ok:good,m:bad.filter(b=>b.s!=="fix").length,g:g||0,k:REVIEW?"r":SARD!=null?"s":"f",part:!full?1:0,vis:hidden?0:1,t:Date.now()});
+  const ks=Object.keys(SR.log).map(Number).sort((a,b)=>a-b);while(ks.length>400)delete SR.log[ks.shift()];srSave()}
+ SESS.push({p:PG,good,NN,bad,g,prev,day:today(),partial:!full,vis:!hidden,add:full&&hidden&&!SR.cards[PG]?autoGrade():0});
+ /* a whole page you read that is not in your review yet goes in by itself, graded by how you read it */
+ if(full&&hidden&&!SR.cards[PG]){const x=SESS[SESS.length-1];x.auto=1;x.added=1;SR.cards[PG]=fsrs({},x.add,x.day);x.ag=x.add;if(hidden)SR.cards[PG].clean=cleanNow();srSave()}const nx=REVIEW?reviewNext():NEXT(PG);if(REVIEW&&!nx){REVIEW=false;REVDONE=true}if(SARD!=null&&!REVIEW&&!nx)SARDDONE=true;srsUI();
+ tone(660,.12);setTimeout(()=>tone(880,.15),140);
+ if(nx){build(nx);reset();
+  /* reading straight on: the line you already recited as the link counts on this page */
+  if(nx===linkP&&carry&&!carry.includes("pre")){carry.forEach((s,k)=>{const i=START+k;if(i<N&&!W[i].link)st[i].s=s==="fix"?"ok":s});cur=Math.min(N,START+carry.length);lastTok=W[cur-1]?tn(W[cur-1].im).split(" ").pop():"";draw()}
+  chips();navBtns();revbar();try{localStorage.setItem("tilawa-page",nx)}catch(e){}$("page").scrollIntoView({block:"start",behavior:"smooth"});renderSess(false);if(!running&&!KB)$("msg").textContent="انتقلت إلى الصفحة "+AR(nx)+"، فاضغط «ابحث بالتلاوة» وأكمل."}
+ else{stop();renderSess(true)}chips()}
+function renderSess(done){if(!SESS.length){$("sum").style.display="none";return}
+ const lab={err:"قرأتها خطأ",fix:"صحيحة بعد خطأ",miss:"أُظهرت",skip:"تُركت",help:"قُرئت عليك",hint:"أُعطيت بدايتها",hr:"تلميح"};
+ const tg=SESS.reduce((a,x)=>a+x.good,0),tn2=SESS.reduce((a,x)=>a+x.NN,0);
+ $("sum").style.display="block";
+ $("sum").innerHTML=`<h3>${done?"انتهت القراءة":"ما قرأته حتى الآن"}</h3><div>صحيح من أول مرة: <b>${AR(tg)}</b> من ${AR(tn2)} كلمة في ${AR(SESS.length)} ${SESS.length>2&&SESS.length<11?"صفحات":"صفحة"}</div>`+
+ SESS.map((x,i)=>`<div style="margin-top:6px"><b>الصفحة ${AR(x.p)}</b>: ${AR(x.good)}/${AR(x.NN)}${x.bad.length?"":` <span class="okc">بلا خطأ</span>`}${x.vis?` <span class="small">(قراءة ظاهرة، لا تُحسب مراجعة)</span>`:""}${!x.vis&&!SR.cards[x.p]&&!x.g?`<span class="gr add"><span class="small">أضفها إلى المراجعة:</span>${[1,2,3,4].map(g=>`<button class="g${g}" data-add="${i}" data-l="${g}">${GL[g]}</button>`).join("")}</span>`:x.added?` <span class="small okc">أُضيفت إلى المراجعة${x.auto?" تلقائيًا":""}، التالية بعد ${AR(SR.cards[x.p].due-x.day)} يوم</span>${x.auto?`<span class="gr add"><span class="small">غيّر التقييم:</span>${[1,2,3,4].map(g=>`<button class="g${g}${x.ag===g?" on":""}" data-add="${i}" data-l="${g}">${GL[g]}</button>`).join("")}</span>`:""}`:""}${!x.vis&&SR.cards[x.p]&&!x.added?`<span class="gr">${x.g?"":`<span class="small">قيّمها:</span>`}${[1,2,3,4].map(g=>`<button class="g${g}${x.g===g?" on":""}" data-i="${i}" data-g="${g}">${GL[g]}</button>`).join("")}</span> ${x.g?`<span class="small">التالية بعد ${AR(SR.cards[x.p].due-x.day)} يوم</span>`:`<span class="small">(لم تُقيَّم تلقائيًا لأنك ${x.partial?"بدأت من وسط الصفحة":"كنت في وضع القراءة"})</span>`}`:""}</div>`+(x.bad.length?`<ul>${x.bad.map(b=>`<li><span style="font:22px 'Amiri Quran',Amiri,serif">${esc(b.d)}</span> — ${b.link?"الربط، ":""}الآية ${AR(b.ay)} <span class="${b.s==="fix"?"fixc":"badc"}">(${lab[b.s]})</span>${b.h&&(b.s==="fix"||b.s==="err")?` <span class="small">— سمع الجهاز: «${esc(b.h)}»</span>`:""}</li>`).join("")}</ul>`:"")).join("");
+ $("sum").querySelectorAll(".gr button[data-g]").forEach(b=>b.onclick=()=>regrade(+b.dataset.i,+b.dataset.g));
+ $("sum").querySelectorAll(".gr button[data-add]").forEach(b=>b.onclick=()=>addFromSess(+b.dataset.add,+b.dataset.l));
+ if(done)$("sum").scrollIntoView({block:"nearest",behavior:"smooth"})}
+$("show").onclick=()=>{if(cur<N)advance("miss")};
+/* previous / next page: keeps listening, starts from the top of that page */
+function nav(d){leaveReview();if(SARD!=null&&!SARDX.p.includes(PG+d)){SARD=null;SARDDONE=false}const k=PN.indexOf(PG)+d;if(k<0||k>=PN.length)return;const p=PN[k];if(CURSEC!=null&&!SECT[CURSEC].p.includes(p))setSec(null);FIND=false;build(p);reset();chips();findBtn();try{localStorage.setItem("tilawa-page",p)}catch(e){}$("page").scrollIntoView({block:"start",behavior:"smooth"});navBtns()}
+function navBtns(){const k=PN.indexOf(PG);$("prevp").disabled=k<=0;$("nextp2").disabled=k>=PN.length-1}
+$("prevp").onclick=()=>nav(-1);$("nextp2").onclick=()=>nav(1);
+function mode(h){$("page").classList.toggle("hide",h);$("mHide").classList.toggle("on",h);$("mShow").classList.toggle("on",!h);try{localStorage.setItem("tilawa-mode",h?"h":"s")}catch(e){}}
+$("mHide").onclick=()=>mode(true);$("mShow").onclick=()=>mode(false);
+/* the surahs you have, for the table of contents: first page, all pages, and where each starts */
+function surahs(){const m=new Map();for(const p of PN)for(const line of PAGES[p].L)for(const it of line){if(it[0]!=="w")continue;const s=it[4];if(!m.has(s))m.set(s,{sur:s,p:[],first:it[3]});const x=m.get(s);if(!x.p.includes(p))x.p.push(p)}
+ return [...m.values()].filter(x=>x.first===1).map(x=>({...x,t:"سورة "+SNAME(x.sur),from:x.sur,nocount:true}))}
+function chips(){const SU=surahs();$("pages").innerHTML=`<div class="sect"><div class="st">السور</div><div class="surs">${SU.map((x,i)=>`<div class="sr"><button class="pg sgo" data-p="${x.p[0]}" data-sur="${x.sur}"><span>${SNAME(x.sur)}</span><span class="spg">${AR(x.p[0])}</span></button><button class="btn sardb" data-ssard="${i}">سرد</button></div>`).join("")}</div></div>`+SECT.map((x,si)=>`<div class="sect"><div class="st">${x.t} <button class="btn sardb" data-sard="${si}">سرد القسم</button></div><div class="row">${x.p.map(p=>{return `<button class="pg${p===PG&&secOf(PG)===x?" on":""}${isDue(p)?" due":""}" data-p="${p}" data-s="${si}">${AR(p)}</button>`}).join("")}</div></div>`).join("");$("pages").querySelectorAll(".pg:not(.sgo)").forEach(b=>b.onclick=()=>{setSec(+b.dataset.s);go(+b.dataset.p)});
+ $("pages").querySelectorAll(".sgo").forEach(b=>b.onclick=()=>{setSec(null);go(+b.dataset.p);const s=+b.dataset.sur,k=W.findIndex(w=>w.s===s&&w.ay===1);const e=$("w"+k);if(e&&k>0)e.scrollIntoView({block:"center",behavior:"smooth"})});
+ $("pages").querySelectorAll("[data-ssard]").forEach(b=>b.onclick=e=>{e.stopPropagation();startSard(SU[+b.dataset.ssard])})}
+function openDrawer(kind){$("drawer").hidden=false;const pg=kind==="pages";$("pages").style.display=pg?"":"none";$("dInfo").innerHTML=pg?"":$("infoText").innerHTML;
+ $("dTitle").textContent=pg?"اختر الصفحة":"ما الذي يكتشفه التسميع؟";if(pg){const on=$("pages").querySelector(".pg.on");if(on)on.scrollIntoView({block:"center"})}}
+function closeDrawer(){$("drawer").hidden=true}
+/* the box with what the recognizer heard: off by default, for when a correct word is marked wrong */
+function heardView(on){$("heard").classList.toggle("off",!on);$("heardBtn").textContent=on?"إخفاء ما يسمعه الجهاز":"إظهار ما يسمعه الجهاز";try{localStorage.setItem("tilawa-heard",on?"1":"")}catch(e){}}
+$("heardBtn").onclick=()=>{const on=$("heard").classList.contains("off");heardView(on);if(on)$("heard").scrollIntoView({block:"center",behavior:"smooth"})};
+try{heardView(!!localStorage.getItem("tilawa-heard"))}catch(e){heardView(false)}
+$("pickBtn").onclick=()=>openDrawer("pages");$("infoBtn").onclick=()=>openDrawer("info");$("dClose").onclick=closeDrawer;
+$("drawer").onclick=e=>{if(e.target===$("drawer"))closeDrawer()};document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDrawer()});
+function go(p){closeDrawer();leaveReview();SARD=null;SARDDONE=false;stop();SESS=[];renderSess();build(p);reset();chips();navBtns();try{localStorage.setItem("tilawa-page",p)}catch(e){}$("page").scrollIntoView({block:"start",behavior:"smooth"})}
+/* the mushaf pages live beside the page in pages.json */
+(async()=>{try{PAGES=await (await fetch("pages.json")).json()}catch(e){$("heard").textContent="تعذّر تحميل صفحات المصحف.";return}
+ PN=Object.keys(PAGES).map(Number).sort((a,b)=>a-b);
+ let p0=PN[0];try{const s=+localStorage.getItem("tilawa-page");if(PN.includes(s))p0=s}catch(e){}
+ fitRO.observe($("page"));try{document.fonts.ready.then(fit)}catch(e){}
+ document.querySelectorAll(".sk").forEach(b=>b.onclick=()=>skin(b.dataset.s));skin("gold");
+ build(p0);reset();srsUI();chips();navBtns();findBtn();try{if(localStorage.getItem("tilawa-drive")){DRIVE=true;driveBtn()}}catch(e){}try{mode(localStorage.getItem("tilawa-mode")!=="s")}catch(e){}
+})();
+}
+</script></body></html>
