@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="اختبار التسميع">
+<meta name="theme-color" content="#0f5c45">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>اختبار الاستماع</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf6,#101614);--ink:light-dark(#18211d,#e8eee9);--mut:light-dark(#6b766f,#93a19a);--line:light-dark(#e3e1d8,#26302c);--card:light-dark(#fff,#17201d);--g:#0f5c45;--ok:light-dark(#127a4a,#4fd08f);--bad:light-dark(#c0392b,#ff7a6b);--acc:#d9a521}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Naskh Arabic",system-ui,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 16px) env(safe-area-inset-left)}
+header{background:var(--g);color:#fff;padding:14px 16px}
+h1{margin:0;font-size:22px}
+header p{margin:2px 0 0;opacity:.85;font-size:14px}
+main{max-width:760px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+#env{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;font-size:14px}
+#env div{padding:6px 8px;border-radius:8px;background:light-dark(#f2f1ea,#1d2724)}
+.y{color:var(--ok);font-weight:700}.n{color:var(--bad);font-weight:700}
+select,button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);padding:6px 12px;background:var(--card);color:var(--ink)}
+button.main{background:var(--g);color:#fff;border-color:var(--g);font-weight:700;flex:1}
+button.main.on{background:var(--bad);border-color:var(--bad)}
+button:disabled{opacity:.45}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#page{font-family:"Amiri Quran","Amiri",serif;font-size:23px;line-height:2.3;text-align:justify}
+.ln{display:block}
+.w{border-radius:6px;padding:0 1px;transition:background .15s}
+.w.ok{color:var(--ok)}
+.w.bad{color:var(--bad);text-decoration:underline wavy}
+.w.nx{background:light-dark(#fff1c2,#4a3d10)}
+.ae{color:var(--acc);font-size:.8em}
+#heard{min-height:3.2em;font-size:17px}
+#heard i{color:var(--mut);font-style:normal}
+#stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;font-size:14px}
+#stats div{padding:6px 8px;border-radius:8px;background:light-dark(#f2f1ea,#1d2724)}
+#stats b{display:block;font-size:18px}
+#rate{display:none}
+#rate.show{display:flex}
+#rep{width:100%;height:160px;font:12px/1.4 ui-monospace,monospace;direction:ltr;display:none}
+pre{white-space:pre-wrap;font-size:12px;direction:ltr;max-height:240px;overflow:auto}
+label{font-size:15px}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>اختبار الاستماع على الآيفون</h1><p>اقرأ من حفظك، وانظر هل تتلوّن الكلمات أولًا بأول.</p></header>
+<main>
+<section class="card"><div id="env"></div></section>
+
+<section class="card">
+ <div class="row">
+  <select id="pg" aria-label="الصفحة"></select>
+  <button id="go" class="main">ابدأ الاستماع</button>
+ </div>
+ <p class="hint">ابدأ القراءة بعد سماع النغمة. الكلمة المظلّلة هي التي ينتظرها الاختبار.</p>
+</section>
+
+<section class="card"><div id="page"></div></section>
+
+<section class="card">
+ <div id="heard"><i>ما يسمعه الجهاز يظهر هنا…</i></div>
+</section>
+
+<section class="card">
+ <div class="row">
+  <button id="play">اسمع الآية الحالية بصوت الدوسري</button>
+  <label><input type="checkbox" id="stopmic"> أوقف الميكروفون أثناء التشغيل</label>
+ </div>
+ <p class="hint" id="playnote">الصوت متوفر في هذا الاختبار للصفحتين ١ و٢ فقط.</p>
+ <div id="rate" class="row"><span>كيف كان الصوت؟</span><button data-r="clear">واضح وعالٍ</button><button data-r="quiet">خافت (كأنه من سماعة الأذن)</button><button data-r="none">لم أسمع شيئًا</button></div>
+</section>
+
+<section class="card"><div id="stats"></div></section>
+
+<section class="card">
+ <div class="row"><button id="copy" class="main">انسخ التقرير</button><button id="again">أعد الصفحة</button></div>
+ <p class="hint" id="copied">بعد الاختبار: انسخ التقرير والصقه في المحادثة مع Claude.</p>
+ <textarea id="rep" readonly></textarea>
+ <details><summary>سجل الأحداث</summary><pre id="log"></pre></details>
+</section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const AR=n=>String(n).replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]);
+const tn=s=>String(s).replace(/[ً-ٰٟـۖ-ۭ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/ء/g,"").replace(/[^ء-ي\s]/g," ").replace(/\s+/g," ").trim();
+const split=s=>tn(s).split(" ").filter(Boolean);
+function lev(a,b){const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const WEAK="اويىهء";
+function softEdit(a,b){if(a.length===b.length){let k=0;while(k<a.length&&a[k]===b[k])k++;return WEAK.includes(a[k])&&WEAK.includes(b[k])}
+ const [L,S]=a.length>b.length?[a,b]:[b,a];let k=0;while(k<S.length&&L[k]===S[k])k++;const c=L[k];return WEAK.includes(c)||c===L[k-1]||c===L[k+1]}
+function same(h,t){const shd=/\u0651[\u064B-\u0650\u0652]*$/.test(String(t).trim()),maq=/ى[\u064B-\u065F\u0670]*$/.test(String(t).trim()),hz=/[أإآءئؤٔ]/.test(t),wasl=/^[اٱ]/.test(String(t).replace(/[\u064B-\u065F\u0670]/g,""));h=tn(h);t=tn(t);if(t.length>=4&&t.includes("ص")&&h.includes("س")&&!h.includes("ص"))t=t.replace(/ص/g,"س");
+ /* words with a hamza (رَأَى، وَرَأَيْتَ، وَرَاءَ): the recognizer drops or changes the hamza and the long vowels around it, so compare without them */
+ if(hz&&t.length>=3){const sk=x=>x.replace(/[اىيء]/g,"");const a=sk(h),b=sk(t);if(b.length>=2&&a===b&&Math.abs(h.length-t.length)<=2)return true}
+ /* a final ي/و that is silent before hamzat al-wasl (عَهْدِي ٱلظَّٰلِمِينَ): «عهد» */
+ if(t.length>=4&&/[يو]$/.test(t)&&h===t.slice(0,-1))return true;
+ /* «ال» before a sun letter is heard as a doubled letter, so the recognizer may leave it out (ٱلظَّٰلِمِينَ → «ظالمين») */
+ if(/^ال[تثدذرزسشصضطظلن]/.test(t)&&t.length>=5&&h===t.slice(2))return true;
+ /* اسْطَاعُوا / تَسْطِعْ: the recognizer only knows the common spelling with ت («استطاعوا»، «تستطع») */
+ if(/سط[اع]/.test(t)&&!/ستط/.test(t)&&h.replace("ستط","سط")===t)return true;
+ /* «هُوَ» said with a stretch at a pause: the recognizer writes «هوا» / «هوه» */
+ if(/^[وفل]?هو$/.test(t)&&(h===t+"ا"||h===t+"ه"||h===t+"و"))return true;
+ /* a short final vowel written out as a letter (فِيمَ → «فيما»، «فيمه») */
+ if(t.length>=3&&!/[اوي]$/.test(t)&&h===t+"ا")return true;
+ /* a verb ending in ـهَ that the recognizer "corrects" to the feminine (تَشَابَهَ → «تشابهت») */
+ if(t.length>=4&&/ه$/.test(t)&&h===t+"ت")return true;
+ /* a short word ending in a doubled letter with a fatha (مِمَّ، عَمَّ): the recognizer writes «مما» / «عما» */
+ if(shd&&h===t+"ا")return true;
+ /* haa' as-sakt (هِيَهْ، مَالِيَهْ): the recognizer leaves the final ه out or writes an alif */
+ if(t.length>=3&&/يه$/.test(t)&&(h===t.slice(0,-1)||h===t.slice(0,-1)+"ا"))return true;
+ /* ص written as س (بِمُصَيْطِرٍ → «بمسيطر»): the everyday spelling; Hafs reads it with ص */
+ if(t.length>=4&&t.includes("ص")&&h.replace(/ص/g,"س")===t.replace(/ص/g,"س"))return true;
+ /* alif maqsura written as a plain alif (عيسا، موسا) */
+ if(maq&&h===t.slice(0,-1)+"ا")return true;
+ /* a word starting with hamzat al-wasl (ابْنَ، ٱسْمُهُ): the alif is not pronounced in connected reading, so «بن» = «ابن» */
+ if(wasl&&t.length>=3&&h===t.slice(1))return true;
+ /* the seat of the hamza written differently (أَإِنَّا → «أئنا»): ا / ي / و are interchangeable in a hamza word */
+ if(hz&&t.length>=3&&h.length===t.length&&h.replace(/[يو]/g,"ا")===t.replace(/[يو]/g,"ا"))return true;
+ /* «وَرَأَى» / «وَرَأَيْتَ»: the waw before ra'a is often swallowed by the recognizer */
+ if(hz&&t.startsWith("ورا")&&h===t.slice(1))return true;if(h===t)return true;
+ /* tajweed: idgham/tanween can make the recognizer write the next word with «ال», drop the tanween alif, or write tanween as ن */
+ if(/^[رل]/.test(t)&&h==="ال"+t)return true;
+ /* «للذين» heard as «الذين» (the doubled lam of idgham) */
+ if(t.startsWith("لل")&&h==="ا"+t.slice(1))return true;
+ /* tanween merged into a following lam (صَفًّا لَّقَدْ): «القد»; tanween written as ن: «نفسن» */
+ if(/^ل/.test(t)&&t.length>=3&&h==="ا"+t)return true;
+ if(t.length>=3&&!/[ان]$/.test(t)&&(h===t+"ن"||h===t+"و"||h===t+"ي"))return true;
+ /* tanween merged into a following ل or ر: the recognizer doubles that letter onto the word («فويلل لذين») */
+ if(t.length>=3&&(h===t+"ل"||h===t+"ر"))return true;
+ /* an alif the recognizer adds or drops («العجل» / «لا عجل» for «لَعَجَّلَ») */
+ if(t.length>=4&&t.replace(/ا/g,"").length>=3&&h.replace(/ا/g,"")===t.replace(/ا/g,""))return true;
+ /* final ي dropped in the rasm (تَرَنِ، فَارْهَبُونِ، يَهْدِيَنِ) but pronounced, so the recognizer writes it */
+ if(/ن$/.test(t)&&(h===t+"ي"||h===t.slice(0,-1)+"اني"))return true;
+ if(t.length>=3&&/ا$/.test(t)&&(h===t.slice(0,-1)||h===t.slice(0,-1)+"ن"||h===t.slice(0,-1)+"ه"))return true;if(t.length<5)return false;
+ if(h==="و"+t||t==="و"+h||h==="ف"+t||t==="ف"+h)return false;return lev(h,t)<=1&&softEdit(h,t)}
+const D={"pages":{"1":{"t":"الفاتحة","L":[[["w","بِسْمِ","بِسْمِ",1,1],["w","ٱللَّهِ","اللَّهِ",1,1],["w","ٱلرَّحْمَـٰنِ","الرَّحْمَٰنِ",1,1],["w","ٱلرَّحِيمِ","الرَّحِيمِ",1,1],["e",1,1]],[["w","ٱلْحَمْدُ","الْحَمْدُ",2,1],["w","لِلَّهِ","لِلَّهِ",2,1],["w","رَبِّ","رَبِّ",2,1],["w","ٱلْعَـٰلَمِينَ","الْعَالَمِينَ",2,1],["e",2,1]],[["w","ٱلرَّحْمَـٰنِ","الرَّحْمَٰنِ",3,1],["w","ٱلرَّحِيمِ","الرَّحِيمِ",3,1],["e",3,1],["w","مَـٰلِكِ","مَالِكِ",4,1],["w","يَوْمِ","يَوْمِ",4,1],["w","ٱلدِّينِ","الدِّينِ",4,1],["e",4,1]],[["w","إِيَّاكَ","إِيَّاكَ",5,1],["w","نَعْبُدُ","نَعْبُدُ",5,1],["w","وَإِيَّاكَ","وَإِيَّاكَ",5,1],["w","نَسْتَعِينُ","نَسْتَعِينُ",5,1],["e",5,1],["w","ٱهْدِنَا","اهْدِنَا",6,1]],[["w","ٱلصِّرَٰطَ","الصِّرَاطَ",6,1],["w","ٱلْمُسْتَقِيمَ","الْمُسْتَقِيمَ",6,1],["e",6,1],["w","صِرَٰطَ","صِرَاطَ",7,1],["w","ٱلَّذِينَ","الَّذِينَ",7,1],["w","أَنْعَمْتَ","أَنْعَمْتَ",7,1]],[["w","عَلَيْهِمْ","عَلَيْهِمْ",7,1],["w","غَيْرِ","غَيْرِ",7,1],["w","ٱلْمَغْضُوبِ","الْمَغْضُوبِ",7,1],["w","عَلَيْهِمْ","عَلَيْهِمْ",7,1]],[["w","وَلَا","وَلَا",7,1],["w","ٱلضَّآلِّينَ","الضَّالِّينَ",7,1],["e",7,1]]]},"2":{"t":"البقرة ١–٥","L":[[["w","الٓمٓ","الم",1,2],["e",1,2],["w","ذَٰلِكَ","ذَٰلِكَ",2,2],["w","ٱلْكِتَـٰبُ","الْكِتَابُ",2,2],["w","لَا","لَا",2,2],["w","رَيْبَ ۛ","رَيْبَ ۛ",2,2],["w","فِيهِ ۛ","فِيهِ ۛ",2,2],["w","هُدًۭى","هُدًى",2,2]],[["w","لِّلْمُتَّقِينَ","لِّلْمُتَّقِينَ",2,2],["e",2,2],["w","ٱلَّذِينَ","الَّذِينَ",3,2],["w","يُؤْمِنُونَ","يُؤْمِنُونَ",3,2],["w","بِٱلْغَيْبِ","بِالْغَيْبِ",3,2],["w","وَيُقِيمُونَ","وَيُقِيمُونَ",3,2],["w","ٱلصَّلَوٰةَ","الصَّلَاةَ",3,2]],[["w","وَمِمَّا","وَمِمَّا",3,2],["w","رَزَقْنَـٰهُمْ","رَزَقْنَاهُمْ",3,2],["w","يُنفِقُونَ","يُنفِقُونَ",3,2],["e",3,2],["w","وَٱلَّذِينَ","وَالَّذِينَ",4,2],["w","يُؤْمِنُونَ","يُؤْمِنُونَ",4,2],["w","بِمَآ","بِمَا",4,2],["w","أُنزِلَ","أُنزِلَ",4,2]],[["w","إِلَيْكَ","إِلَيْكَ",4,2],["w","وَمَآ","وَمَا",4,2],["w","أُنزِلَ","أُنزِلَ",4,2],["w","مِن","مِن",4,2],["w","قَبْلِكَ","قَبْلِكَ",4,2],["w","وَبِٱلْـَٔاخِرَةِ","وَبِالْآخِرَةِ",4,2],["w","هُمْ","هُمْ",4,2],["w","يُوقِنُونَ","يُوقِنُونَ",4,2],["e",4,2]],[["w","أُو۟لَـٰٓئِكَ","أُولَٰئِكَ",5,2],["w","عَلَىٰ","عَلَىٰ",5,2],["w","هُدًۭى","هُدًى",5,2],["w","مِّن","مِّن",5,2],["w","رَّبِّهِمْ ۖ","رَّبِّهِمْ ۖ",5,2],["w","وَأُو۟لَـٰٓئِكَ","وَأُولَٰئِكَ",5,2]],[["w","هُمُ","هُمُ",5,2],["w","ٱلْمُفْلِحُونَ","الْمُفْلِحُونَ",5,2],["e",5,2]]]},"3":{"t":"البقرة ٦–١٦","L":[[["w","إِنَّ","إِنَّ",6,2],["w","ٱلَّذِينَ","الَّذِينَ",6,2],["w","كَفَرُوا۟","كَفَرُوا",6,2],["w","سَوَآءٌ","سَوَاءٌ",6,2],["w","عَلَيْهِمْ","عَلَيْهِمْ",6,2],["w","ءَأَنذَرْتَهُمْ","أَأَنذَرْتَهُمْ",6,2],["w","أَمْ","أَمْ",6,2],["w","لَمْ","لَمْ",6,2],["w","تُنذِرْهُمْ","تُنذِرْهُمْ",6,2]],[["w","لَا","لَا",6,2],["w","يُؤْمِنُونَ","يُؤْمِنُونَ",6,2],["e",6,2],["w","خَتَمَ","خَتَمَ",7,2],["w","ٱللَّهُ","اللَّهُ",7,2],["w","عَلَىٰ","عَلَىٰ",7,2],["w","قُلُوبِهِمْ","قُلُوبِهِمْ",7,2],["w","وَعَلَىٰ","وَعَلَىٰ",7,2],["w","سَمْعِهِمْ ۖ","سَمْعِهِمْ ۖ",7,2],["w","وَعَلَىٰٓ","وَعَلَىٰ",7,2]],[["w","أَبْصَـٰرِهِمْ","أَبْصَارِهِمْ",7,2],["w","غِشَـٰوَةٌۭ ۖ","غِشَاوَةٌ ۖ",7,2],["w","وَلَهُمْ","وَلَهُمْ",7,2],["w","عَذَابٌ","عَذَابٌ",7,2],["w","عَظِيمٌۭ","عَظِيمٌ",7,2],["e",7,2],["w","وَمِنَ","وَمِنَ",8,2],["w","ٱلنَّاسِ","النَّاسِ",8,2]],[["w","مَن","مَن",8,2],["w","يَقُولُ","يَقُولُ",8,2],["w","ءَامَنَّا","آمَنَّا",8,2],["w","بِٱللَّهِ","بِاللَّهِ",8,2],["w","وَبِٱلْيَوْمِ","وَبِالْيَوْمِ",8,2],["w","ٱلْـَٔاخِرِ","الْآخِرِ",8,2],["w","وَمَا","وَمَا",8,2],["w","هُم","هُم",8,2],["w","بِمُؤْمِنِينَ","بِمُؤْمِنِينَ",8,2],["e",8,2]],[["w","يُخَـٰدِعُونَ","يُخَادِعُونَ",9,2],["w","ٱللَّهَ","اللَّهَ",9,2],["w","وَٱلَّذِينَ","وَالَّذِينَ",9,2],["w","ءَامَنُوا۟","آمَنُوا",9,2],["w","وَمَا","وَمَا",9,2],["w","يَخْدَعُونَ","يَخْدَعُونَ",9,2],["w","إِلَّآ","إِلَّا",9,2],["w","أَنفُسَهُمْ","أَنفُسَهُمْ",9,2]],[["w","وَمَا","وَمَا",9,2],["w","يَشْعُرُونَ","يَشْعُرُونَ",9,2],["e",9,2],["w","فِى","فِي",10,2],["w","قُلُوبِهِم","قُلُوبِهِم",10,2],["w","مَّرَضٌۭ","مَّرَضٌ",10,2],["w","فَزَادَهُمُ","فَزَادَهُمُ",10,2],["w","ٱللَّهُ","اللَّهُ",10,2],["w","مَرَضًۭا ۖ","مَرَضًا ۖ",10,2]],[["w","وَلَهُمْ","وَلَهُمْ",10,2],["w","عَذَابٌ","عَذَابٌ",10,2],["w","أَلِيمٌۢ","أَلِيمٌ",10,2],["w","بِمَا","بِمَا",10,2],["w","كَانُوا۟","كَانُوا",10,2],["w","يَكْذِبُونَ","يَكْذِبُونَ",10,2],["e",10,2],["w","وَإِذَا","وَإِذَا",11,2],["w","قِيلَ","قِيلَ",11,2],["w","لَهُمْ","لَهُمْ",11,2]],[["w","لَا","لَا",11,2],["w","تُفْسِدُوا۟","تُفْسِدُوا",11,2],["w","فِى","فِي",11,2],["w","ٱلْأَرْضِ","الْأَرْضِ",11,2],["w","قَالُوٓا۟","قَالُوا",11,2],["w","إِنَّمَا","إِنَّمَا",11,2],["w","نَحْنُ","نَحْنُ",11,2],["w","مُصْلِحُونَ","مُصْلِحُونَ",11,2],["e",11,2]],[["w","أَلَآ","أَلَا",12,2],["w","إِنَّهُمْ","إِنَّهُمْ",12,2],["w","هُمُ","هُمُ",12,2],["w","ٱلْمُفْسِدُونَ","الْمُفْسِدُونَ",12,2],["w","وَلَـٰكِن","وَلَٰكِن",12,2],["w","لَّا","لَّا",12,2],["w","يَشْعُرُونَ","يَشْعُرُونَ",12,2],["e",12,2],["w","وَإِذَا","وَإِذَا",13,2],["w","قِيلَ","قِيلَ",13,2]],[["w","لَهُمْ","لَهُمْ",13,2],["w","ءَامِنُوا۟","آمِنُوا",13,2],["w","كَمَآ","كَمَا",13,2],["w","ءَامَنَ","آمَنَ",13,2],["w","ٱلنَّاسُ","النَّاسُ",13,2],["w","قَالُوٓا۟","قَالُوا",13,2],["w","أَنُؤْمِنُ","أَنُؤْمِنُ",13,2],["w","كَمَآ","كَمَا",13,2],["w","ءَامَنَ","آمَنَ",13,2],["w","ٱلسُّفَهَآءُ ۗ","السُّفَهَاءُ ۗ",13,2]],[["w","أَلَآ","أَلَا",13,2],["w","إِنَّهُمْ","إِنَّهُمْ",13,2],["w","هُمُ","هُمُ",13,2],["w","ٱلسُّفَهَآءُ","السُّفَهَاءُ",13,2],["w","وَلَـٰكِن","وَلَٰكِن",13,2],["w","لَّا","لَّا",13,2],["w","يَعْلَمُونَ","يَعْلَمُونَ",13,2],["e",13,2],["w","وَإِذَا","وَإِذَا",14,2],["w","لَقُوا۟","لَقُوا",14,2]],[["w","ٱلَّذِينَ","الَّذِينَ",14,2],["w","ءَامَنُوا۟","آمَنُوا",14,2],["w","قَالُوٓا۟","قَالُوا",14,2],["w","ءَامَنَّا","آمَنَّا",14,2],["w","وَإِذَا","وَإِذَا",14,2],["w","خَلَوْا۟","خَلَوْا",14,2],["w","إِلَىٰ","إِلَىٰ",14,2],["w","شَيَـٰطِينِهِمْ","شَيَاطِينِهِمْ",14,2],["w","قَالُوٓا۟","قَالُوا",14,2],["w","إِنَّا","إِنَّا",14,2]],[["w","مَعَكُمْ","مَعَكُمْ",14,2],["w","إِنَّمَا","إِنَّمَا",14,2],["w","نَحْنُ","نَحْنُ",14,2],["w","مُسْتَهْزِءُونَ","مُسْتَهْزِئُونَ",14,2],["e",14,2],["w","ٱللَّهُ","اللَّهُ",15,2],["w","يَسْتَهْزِئُ","يَسْتَهْزِئُ",15,2],["w","بِهِمْ","بِهِمْ",15,2],["w","وَيَمُدُّهُمْ","وَيَمُدُّهُمْ",15,2]],[["w","فِى","فِي",15,2],["w","طُغْيَـٰنِهِمْ","طُغْيَانِهِمْ",15,2],["w","يَعْمَهُونَ","يَعْمَهُونَ",15,2],["e",15,2],["w","أُو۟لَـٰٓئِكَ","أُولَٰئِكَ",16,2],["w","ٱلَّذِينَ","الَّذِينَ",16,2],["w","ٱشْتَرَوُا۟","اشْتَرَوُا",16,2],["w","ٱلضَّلَـٰلَةَ","الضَّلَالَةَ",16,2]],[["w","بِٱلْهُدَىٰ","بِالْهُدَىٰ",16,2],["w","فَمَا","فَمَا",16,2],["w","رَبِحَت","رَبِحَت",16,2],["w","تِّجَـٰرَتُهُمْ","تِّجَارَتُهُمْ",16,2],["w","وَمَا","وَمَا",16,2],["w","كَانُوا۟","كَانُوا",16,2],["w","مُهْتَدِينَ","مُهْتَدِينَ",16,2],["e",16,2]]]},"582":{"t":"النبأ","L":[[["w","عَمَّ","عَمَّ",1,78],["w","يَتَسَآءَلُونَ","يَتَسَاءَلُونَ",1,78],["e",1,78],["w","عَنِ","عَنِ",2,78],["w","ٱلنَّبَإِ","النَّبَإِ",2,78],["w","ٱلْعَظِيمِ","الْعَظِيمِ",2,78],["e",2,78],["w","ٱلَّذِى","الَّذِي",3,78],["w","هُمْ","هُمْ",3,78],["w","فِيهِ","فِيهِ",3,78],["w","مُخْتَلِفُونَ","مُخْتَلِفُونَ",3,78],["e",3,78]],[["w","كَلَّا","كَلَّا",4,78],["w","سَيَعْلَمُونَ","سَيَعْلَمُونَ",4,78],["e",4,78],["w","ثُمَّ","ثُمَّ",5,78],["w","كَلَّا","كَلَّا",5,78],["w","سَيَعْلَمُونَ","سَيَعْلَمُونَ",5,78],["e",5,78],["w","أَلَمْ","أَلَمْ",6,78],["w","نَجْعَلِ","نَجْعَلِ",6,78],["w","ٱلْأَرْضَ","الْأَرْضَ",6,78],["w","مِهَـٰدًۭا","مِهَادًا",6,78],["e",6,78]],[["w","وَٱلْجِبَالَ","وَالْجِبَالَ",7,78],["w","أَوْتَادًۭا","أَوْتَادًا",7,78],["e",7,78],["w","وَخَلَقْنَـٰكُمْ","وَخَلَقْنَاكُمْ",8,78],["w","أَزْوَٰجًۭا","أَزْوَاجًا",8,78],["e",8,78],["w","وَجَعَلْنَا","وَجَعَلْنَا",9,78],["w","نَوْمَكُمْ","نَوْمَكُمْ",9,78],["w","سُبَاتًۭا","سُبَاتًا",9,78],["e",9,78]],[["w","وَجَعَلْنَا","وَجَعَلْنَا",10,78],["w","ٱلَّيْلَ","اللَّيْلَ",10,78],["w","لِبَاسًۭا","لِبَاسًا",10,78],["e",10,78],["w","وَجَعَلْنَا","وَجَعَلْنَا",11,78],["w","ٱلنَّهَارَ","النَّهَارَ",11,78],["w","مَعَاشًۭا","مَعَاشًا",11,78],["e",11,78],["w","وَبَنَيْنَا","وَبَنَيْنَا",12,78]],[["w","فَوْقَكُمْ","فَوْقَكُمْ",12,78],["w","سَبْعًۭا","سَبْعًا",12,78],["w","شِدَادًۭا","شِدَادًا",12,78],["e",12,78],["w","وَجَعَلْنَا","وَجَعَلْنَا",13,78],["w","سِرَاجًۭا","سِرَاجًا",13,78],["w","وَهَّاجًۭا","وَهَّاجًا",13,78],["e",13,78],["w","وَأَنزَلْنَا","وَأَنزَلْنَا",14,78]],[["w","مِنَ","مِنَ",14,78],["w","ٱلْمُعْصِرَٰتِ","الْمُعْصِرَاتِ",14,78],["w","مَآءًۭ","مَاءً",14,78],["w","ثَجَّاجًۭا","ثَجَّاجًا",14,78],["e",14,78],["w","لِّنُخْرِجَ","لِّنُخْرِجَ",15,78],["w","بِهِۦ","بِهِ",15,78],["w","حَبًّۭا","حَبًّا",15,78],["w","وَنَبَاتًۭا","وَنَبَاتًا",15,78],["e",15,78],["w","وَجَنَّـٰتٍ","وَجَنَّاتٍ",16,78]],[["w","أَلْفَافًا","أَلْفَافًا",16,78],["e",16,78],["w","إِنَّ","إِنَّ",17,78],["w","يَوْمَ","يَوْمَ",17,78],["w","ٱلْفَصْلِ","الْفَصْلِ",17,78],["w","كَانَ","كَانَ",17,78],["w","مِيقَـٰتًۭا","مِيقَاتًا",17,78],["e",17,78],["w","يَوْمَ","يَوْمَ",18,78],["w","يُنفَخُ","يُنفَخُ",18,78],["w","فِى","فِي",18,78],["w","ٱلصُّورِ","الصُّورِ",18,78]],[["w","فَتَأْتُونَ","فَتَأْتُونَ",18,78],["w","أَفْوَاجًۭا","أَفْوَاجًا",18,78],["e",18,78],["w","وَفُتِحَتِ","وَفُتِحَتِ",19,78],["w","ٱلسَّمَآءُ","السَّمَاءُ",19,78],["w","فَكَانَتْ","فَكَانَتْ",19,78],["w","أَبْوَٰبًۭا","أَبْوَابًا",19,78],["e",19,78],["w","وَسُيِّرَتِ","وَسُيِّرَتِ",20,78]],[["w","ٱلْجِبَالُ","الْجِبَالُ",20,78],["w","فَكَانَتْ","فَكَانَتْ",20,78],["w","سَرَابًا","سَرَابًا",20,78],["e",20,78],["w","إِنَّ","إِنَّ",21,78],["w","جَهَنَّمَ","جَهَنَّمَ",21,78],["w","كَانَتْ","كَانَتْ",21,78],["w","مِرْصَادًۭا","مِرْصَادًا",21,78],["e",21,78],["w","لِّلطَّـٰغِينَ","لِّلطَّاغِينَ",22,78]],[["w","مَـَٔابًۭا","مَآبًا",22,78],["e",22,78],["w","لَّـٰبِثِينَ","لَّابِثِينَ",23,78],["w","فِيهَآ","فِيهَا",23,78],["w","أَحْقَابًۭا","أَحْقَابًا",23,78],["e",23,78],["w","لَّا","لَّا",24,78],["w","يَذُوقُونَ","يَذُوقُونَ",24,78],["w","فِيهَا","فِيهَا",24,78],["w","بَرْدًۭا","بَرْدًا",24,78],["w","وَلَا","وَلَا",24,78],["w","شَرَابًا","شَرَابًا",24,78],["e",24,78]],[["w","إِلَّا","إِلَّا",25,78],["w","حَمِيمًۭا","حَمِيمًا",25,78],["w","وَغَسَّاقًۭا","وَغَسَّاقًا",25,78],["e",25,78],["w","جَزَآءًۭ","جَزَاءً",26,78],["w","وِفَاقًا","وِفَاقًا",26,78],["e",26,78],["w","إِنَّهُمْ","إِنَّهُمْ",27,78],["w","كَانُوا۟","كَانُوا",27,78]],[["w","لَا","لَا",27,78],["w","يَرْجُونَ","يَرْجُونَ",27,78],["w","حِسَابًۭا","حِسَابًا",27,78],["e",27,78],["w","وَكَذَّبُوا۟","وَكَذَّبُوا",28,78],["w","بِـَٔايَـٰتِنَا","بِآيَاتِنَا",28,78],["w","كِذَّابًۭا","كِذَّابًا",28,78],["e",28,78],["w","وَكُلَّ","وَكُلَّ",29,78],["w","شَىْءٍ","شَيْءٍ",29,78]],[["w","أَحْصَيْنَـٰهُ","أَحْصَيْنَاهُ",29,78],["w","كِتَـٰبًۭا","كِتَابًا",29,78],["e",29,78],["w","فَذُوقُوا۟","فَذُوقُوا",30,78],["w","فَلَن","فَلَن",30,78],["w","نَّزِيدَكُمْ","نَّزِيدَكُمْ",30,78],["w","إِلَّا","إِلَّا",30,78],["w","عَذَابًا","عَذَابًا",30,78],["e",30,78]]]},"604":{"t":"الإخلاص – الناس","L":[[["w","قُلْ","قُلْ",1,112],["w","هُوَ","هُوَ",1,112],["w","ٱللَّهُ","اللَّهُ",1,112],["w","أَحَدٌ","أَحَدٌ",1,112],["e",1,112],["w","ٱللَّهُ","اللَّهُ",2,112],["w","ٱلصَّمَدُ","الصَّمَدُ",2,112],["e",2,112],["w","لَمْ","لَمْ",3,112],["w","يَلِدْ","يَلِدْ",3,112]],[["w","وَلَمْ","وَلَمْ",3,112],["w","يُولَدْ","يُولَدْ",3,112],["e",3,112],["w","وَلَمْ","وَلَمْ",4,112],["w","يَكُن","يَكُن",4,112],["w","لَّهُۥ","لَّهُ",4,112],["w","كُفُوًا","كُفُوًا",4,112],["w","أَحَدٌۢ","أَحَدٌ",4,112],["e",4,112]],[["w","قُلْ","قُلْ",1,113],["w","أَعُوذُ","أَعُوذُ",1,113],["w","بِرَبِّ","بِرَبِّ",1,113],["w","ٱلْفَلَقِ","الْفَلَقِ",1,113],["e",1,113],["w","مِن","مِن",2,113],["w","شَرِّ","شَرِّ",2,113],["w","مَا","مَا",2,113],["w","خَلَقَ","خَلَقَ",2,113],["e",2,113],["w","وَمِن","وَمِن",3,113]],[["w","شَرِّ","شَرِّ",3,113],["w","غَاسِقٍ","غَاسِقٍ",3,113],["w","إِذَا","إِذَا",3,113],["w","وَقَبَ","وَقَبَ",3,113],["e",3,113],["w","وَمِن","وَمِن",4,113],["w","شَرِّ","شَرِّ",4,113],["w","ٱلنَّفَّـٰثَـٰتِ","النَّفَّاثَاتِ",4,113],["w","فِى","فِي",4,113]],[["w","ٱلْعُقَدِ","الْعُقَدِ",4,113],["e",4,113],["w","وَمِن","وَمِن",5,113],["w","شَرِّ","شَرِّ",5,113],["w","حَاسِدٍ","حَاسِدٍ",5,113],["w","إِذَا","إِذَا",5,113],["w","حَسَدَ","حَسَدَ",5,113],["e",5,113]],[["w","قُلْ","قُلْ",1,114],["w","أَعُوذُ","أَعُوذُ",1,114],["w","بِرَبِّ","بِرَبِّ",1,114],["w","ٱلنَّاسِ","النَّاسِ",1,114],["e",1,114],["w","مَلِكِ","مَلِكِ",2,114],["w","ٱلنَّاسِ","النَّاسِ",2,114],["e",2,114],["w","إِلَـٰهِ","إِلَٰهِ",3,114]],[["w","ٱلنَّاسِ","النَّاسِ",3,114],["e",3,114],["w","مِن","مِن",4,114],["w","شَرِّ","شَرِّ",4,114],["w","ٱلْوَسْوَاسِ","الْوَسْوَاسِ",4,114],["w","ٱلْخَنَّاسِ","الْخَنَّاسِ",4,114],["e",4,114],["w","ٱلَّذِى","الَّذِي",5,114]],[["w","يُوَسْوِسُ","يُوَسْوِسُ",5,114],["w","فِى","فِي",5,114],["w","صُدُورِ","صُدُورِ",5,114],["w","ٱلنَّاسِ","النَّاسِ",5,114],["e",5,114]],[["w","مِنَ","مِنَ",6,114],["w","ٱلْجِنَّةِ","الْجِنَّةِ",6,114],["w","وَٱلنَّاسِ","وَالنَّاسِ",6,114],["e",6,114]]]}},"au":{"1":{"1001":[1,0.0,2.8],"1002":[1,2.95,5.71],"1003":[1,8.81,6.07],"1004":[1,15.03,5.97],"1005":[1,21.15,6.69],"1006":[1,27.99,2.75],"1007":[1,30.89,15.8]},"2":{"2001":[1,46.84,9.69],"2002":[1,56.68,7.39],"2003":[1,64.22,10.85],"2004":[1,75.22,16.26],"2005":[1,91.63,11.16]}}};
+const MQ=new Set(["الم","الر","المص","المر","كهيعص","طه","طسم","طس","يس","ص","حم","عسق","ق","ن"]);
+const LN=new Set(["الف","اليف","لام","ميم","را","راء","سين","صاد","كاف","ها","هاء","يا","ياء","عين","طا","طاء","حا","حاء","قاف","نون"]);
+const T0=performance.now(),ms=()=>Math.round(performance.now()-T0);
+const LOG=[];function log(s){LOG.push(ms()+" "+s);if(LOG.length>300)LOG.shift();$("log").textContent=LOG.slice(-80).join("\n")}
+
+/* ---------- environment ---------- */
+const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;
+const ENV={sr:!!SRC,standalone:!!(navigator.standalone||matchMedia("(display-mode: standalone)").matches),secure:!!window.isSecureContext,
+ ua:navigator.userAgent.replace(/^Mozilla\/5\.0 /,"").slice(0,140),wake:"wakeLock" in navigator,voices:0,net:"…",audio:"لم يُجرَّب"};
+function envUI(){const yn=(v,t,f)=>v?`<span class=y>${t}</span>`:`<span class=n>${f}</span>`;
+ $("env").innerHTML=[
+  "التعرّف على الكلام: "+yn(ENV.sr,"متوفر","غير متوفر"),
+  "مثبّت على الشاشة الرئيسية: "+(ENV.standalone?"<span class=y>نعم</span>":"لا (من Safari)"),
+  "إبقاء الشاشة مضاءة: "+yn(ENV.wake,"مدعوم","غير مدعوم"),
+  "أصوات عربية في الجهاز: <b>"+AR(ENV.voices)+"</b>",
+  "الوصول لخادم المزامنة: "+(ENV.net==="…"?"…":yn(ENV.net==="ok","يعمل","محجوب")),
+  "صوت الدوسري: "+ENV.audio].map(x=>"<div>"+x+"</div>").join("")}
+function voices(){try{ENV.voices=speechSynthesis.getVoices().filter(v=>/^ar/i.test(v.lang)).length}catch(e){}envUI()}
+try{speechSynthesis.onvoiceschanged=voices}catch(e){}voices();
+fetch("https://api.github.com/zen",{cache:"no-store"}).then(r=>{ENV.net=r.ok?"ok":"http "+r.status}).catch(e=>{ENV.net="blocked"}).finally(()=>{log("github "+ENV.net);envUI()});
+
+/* ---------- page ---------- */
+let PG=1,E=[],N=0;
+$("pg").innerHTML=Object.keys(D.pages).map(p=>`<option value="${p}">صفحة ${AR(p)} — ${D.pages[p].t}</option>`).join("");
+function show(p){PG=+p;E=[];let h="";for(const line of D.pages[p].L){h+="<span class=ln>";for(const t of line){if(t[0]==="e"){h+=`<span class=ae>﴿${AR(t[1])}﴾</span> `;continue}const i=E.length;const im=tn(t[2]);E.push({d:t[1],im:t[2],a:t[3],s:t[4],mq:t[3]===1&&MQ.has(im)&&E.every(x=>x.s!==t[4])});h+=`<span class=w id=w${i}>${t[1]}</span> `}h+="</span>"}
+ $("page").innerHTML=h;N=E.length;$("play").disabled=!D.au[PG];$("playnote").hidden=!!D.au[PG];reset()}
+$("pg").onchange=e=>show(e.target.value);
+
+/* ---------- matching (same word rules as the app) ---------- */
+function eqi(h,i){const w=E[i];if(!w)return false;if(w.mq)return LN.has(h)||(h.startsWith("ال")&&h.length<=5)||same(h,w.im);return same(h,w.im)}
+function align(H){const st=new Uint8Array(N),miss=[];let i=0,j=0,x=0,pend=[];
+ while(j<H.length&&i<N){const h=H[j];
+  if(E[i].mq&&eqi(h,i)){st[i]=1;i++;j++;while(j<H.length&&LN.has(H[j]))j++;pend=[];continue}
+  if(eqi(h,i)){st[i]=1;i++;j++;pend=[];continue}
+  if(j+1<H.length&&same(H[j]+H[j+1],E[i].im)){st[i]=1;i++;j+=2;pend=[];continue}
+  if(i+1<N&&h===tn(E[i].im)+tn(E[i+1].im)){st[i]=st[i+1]=1;i+=2;j++;pend=[];continue}
+  let k=0;for(let d=1;d<=3&&i+d<N;d++)if(eqi(h,i+d)){k=d;break}
+  if(k){for(let d=0;d<k;d++){st[i+d]=2;miss.push([i+d,pend.join(" ")||"—"])}st[i+k]=1;i+=k+1;j++;pend=[];continue}
+  pend.push(h);x++;j++}
+ return{st,i,x,miss}}
+
+/* ---------- listening ---------- */
+let rec=null,on=false,done=[],sess="",cuts=[],RES={st:new Uint8Array(0),i:0,x:0,miss:[]};
+let tStart=0,tFirst=0,lastEv=0,gaps=[],evN=0,adds=[],prevLen=0,ends=0,restarts=0,rfail=0,errs=[],raw=[],cum=false,downSince=0,downMs=0,listenMs=0;
+let playing=false,holdMic=false,ignFrom=-1,plays=0,rating="",resume="",decodeMs=-1,micDuring="";
+function allWords(){return split(done.join(" ")+" "+sess)}
+function heardWords(){const a=allWords();if(!cuts.length&&ignFrom<0)return a;return a.filter((_,k)=>!cuts.some(c=>k>=c[0]&&k<c[1])&&!(ignFrom>=0&&k>=ignFrom))}
+function mk(){const r=new SRC();r.lang="ar-SA";r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+ r.onstart=()=>{log("onstart");if(downSince){downMs+=performance.now()-downSince;downSince=0}if(resume==="waiting"){resume="ok "+Math.round(performance.now()-tRes)+"ms";stats()}beep()};
+ r.onaudiostart=()=>log("audiostart");
+ r.onresult=e=>{const now=performance.now();if(!tFirst)tFirst=now-tStart;if(lastEv&&now-lastEv<4000)gaps.push(now-lastEv);lastEv=now;evN++;
+  const rs=Array.from(e.results).map(x=>({t:x[0].transcript.trim(),f:x.isFinal}));
+  if(rs.length>1&&!cum){let c=true;for(let k=1;k<rs.length;k++)if(!rs[k].t||!rs[k].t.startsWith(rs[k-1].t)){c=false;break}if(c){cum=true;log("results repeat earlier ones: using last only")}}
+  sess=cum?rs[rs.length-1].t:rs.map(x=>x.t).join(" ");
+  if(raw.length<14||evN%15===0)raw.push(`#${evN} ${ms()}ms ri=${e.resultIndex} n=${rs.length} `+rs.map(x=>(x.f?"F:":"")+x.t).join(" | ").slice(-140));
+  heard()};
+ r.onerror=e=>{errs.push(e.error);log("error "+e.error);if(e.error==="not-allowed"||e.error==="service-not-allowed"){on=false;btn()}};
+ r.onend=()=>{ends++;log("onend");if(sess)done.push(sess);sess="";
+  if(on&&!holdMic){downSince=performance.now();setTimeout(()=>{if(!on||holdMic)return;try{rec.start();restarts++}catch(err){log("restart same failed: "+err.name);try{rec=mk();rec.start();restarts++}catch(e2){rfail++;errs.push("restart:"+e2.name);log("restart new failed: "+e2.name)}}},60)}
+  else if(!on)btn()};
+ return r}
+function heard(){const H=heardWords();if(H.length>prevLen){if(prevLen)adds.push(H.length-prevLen);prevLen=H.length}else if(H.length<prevLen)prevLen=H.length;
+ if(playing&&!holdMic)return;
+ RES=align(H);paint();
+ const tail=H.slice(-28).join(" ");$("heard").innerHTML=tail?tail.replace(/[&<>]/g,""):"<i>ما يسمعه الجهاز يظهر هنا…</i>";stats()}
+function paint(){for(let k=0;k<N;k++){const el=$("w"+k);if(!el)continue;const s=RES.st[k]||0;el.className="w"+(s===1?" ok":s===2?" bad":"")+(k===RES.i&&on?" nx":"")}
+ const nx=$("w"+RES.i);if(nx&&on){const r=nx.getBoundingClientRect();if(r.top<80||r.bottom>innerHeight-120)nx.scrollIntoView({block:"center",behavior:"smooth"})}}
+function reset(){done=[];sess="";cuts=[];ignFrom=-1;prevLen=0;RES={st:new Uint8Array(N),i:0,x:0,miss:[]};paint();$("heard").innerHTML="<i>ما يسمعه الجهاز يظهر هنا…</i>";stats()}
+let ac=null,wl=null,wakeRes="";
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){}}
+function beep(){try{if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.12)}catch(e){}}
+async function wake(){if(!("wakeLock" in navigator)){wakeRes="unsupported";return}try{wl=await navigator.wakeLock.request("screen");wakeRes="ok"}catch(e){wakeRes="failed "+e.name}}
+function btn(){$("go").textContent=on?"أوقف الاستماع":"ابدأ الاستماع";$("go").classList.toggle("on",on)}
+$("go").onclick=()=>{if(!SRC){alertBox("هذا المتصفح لا يدعم التعرّف على الكلام.");return}
+ if(on){on=false;listenMs+=performance.now()-tStart;try{rec.stop()}catch(e){}btn();paint();try{wl&&wl.release()}catch(e){}return}
+ unlock();on=true;tStart=performance.now();tFirst=0;btn();
+ try{rec=mk();rec.start();log("start pressed")}catch(e){errs.push("start:"+e.name);log("start failed "+e.name);on=false;btn()}
+ wake();paint()};
+$("again").onclick=()=>{reset();log("page reset")};
+
+/* ---------- reciter audio ---------- */
+let BUF=null;
+async function loadAu(){if(BUF)return BUF;const t=performance.now();const r=await fetch("au/001.webm");const ab=await r.arrayBuffer();
+ BUF=await new Promise((res,rej)=>{try{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)}catch(e){rej(e)}});decodeMs=Math.round(performance.now()-t);ENV.audio="<span class=y>يعمل</span>";envUI();return BUF}
+let tRes=0;
+$("play").onclick=async()=>{unlock();const w=E[Math.min(RES.i,N-1)];const seg=D.au[PG]&&D.au[PG][w.s*1000+w.a];if(!seg)return;
+ let buf;try{buf=await loadAu()}catch(e){ENV.audio="<span class=n>تعذّر: "+(e&&e.name||e)+"</span>";envUI();log("decode failed "+e);return}
+ plays++;holdMic=$("stopmic").checked&&on;micDuring=on?(holdMic?"stopped":"kept on"):"mic was off";
+ playing=true;ignFrom=allWords().length;
+ if(holdMic){try{rec.stop()}catch(e){}}
+ const src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);log("play "+w.s+":"+w.a);
+ src.onended=()=>{setTimeout(()=>{const b=allWords().length;cuts.push([ignFrom,b+0]);const from=ignFrom;ignFrom=-1;playing=false;log("play end, words heard during it: "+(b-from));
+   if(holdMic&&on){holdMic=false;tRes=performance.now();resume="waiting";try{rec=mk();rec.start()}catch(e){resume="failed "+e.name;log("resume failed "+e.name)}}
+   else holdMic=false;
+   $("rate").classList.add("show");heard()},700)};
+ src.start(0,seg[1],seg[2])};
+document.querySelectorAll("#rate button").forEach(b=>b.onclick=()=>{rating=b.dataset.r+" ("+micDuring+")";$("rate").classList.remove("show");stats();log("rated "+rating)});
+
+/* ---------- stats + report ---------- */
+const med=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return Math.round(s[s.length>>1])};
+const p90=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return Math.round(s[Math.floor(s.length*.9)])};
+function stats(){const ok=RES.st.filter(s=>s===1).length,bad=RES.st.filter(s=>s===2).length;
+ const cells=[["صحيحة",AR(ok)],["عُلّمت خطأ",AR(bad)],["وصلتَ إلى",AR(RES.i)+" / "+AR(N)],["أول نتيجة بعد البدء",tFirst?AR(Math.round(tFirst))+" مث":"—"],
+  ["متوسط الفاصل بين التحديثات",gaps.length?AR(med(gaps))+" مث":"—"],["كلمات في كل تحديث",adds.length?AR((adds.reduce((a,b)=>a+b,0)/adds.length).toFixed(1)):"—"],
+  ["توقّف الاستماع تلقائيًا",AR(ends)+" مرة"],["أُعيد تلقائيًا",AR(restarts)+(rfail?" (فشل "+AR(rfail)+")":"")],["أخطاء",errs.length?errs.slice(-3).join("، "):"لا"]];
+ $("stats").innerHTML=cells.map(c=>`<div>${c[0]}<b>${c[1]}</b></div>`).join("")}
+function report(){const ok=RES.st.filter(s=>s===1).length,bad=RES.st.filter(s=>s===2).length;const L=[];
+ L.push("TASMEE iPhone TEST v1  "+new Date().toLocaleString("en-US"));
+ L.push("ua: "+ENV.ua);
+ L.push(`standalone=${ENV.standalone} sr=${ENV.sr} secure=${ENV.secure} wakeLock=${wakeRes||ENV.wake} arVoices=${ENV.voices} github=${ENV.net}`);
+ L.push(`page=${PG} words=${N} ok=${ok} wrong=${bad} extraHeard=${RES.x} reached=${RES.i}`);
+ L.push(`firstResultMs=${Math.round(tFirst)} events=${evN} gapMedian=${med(gaps)} gapP90=${p90(gaps)} wordsPerUpdate=${adds.length?(adds.reduce((a,b)=>a+b,0)/adds.length).toFixed(2):"-"} cumulative=${cum}`);
+ L.push(`ends=${ends} restarts=${restarts} restartFails=${rfail} micDownMs=${Math.round(downMs)} errors=${errs.join(",")||"none"}`);
+ L.push(`audio decodeMs=${decodeMs} plays=${plays} sound=${rating||"-"} resumeAfterAudio=${resume||"-"}`);
+ L.push("wrong words (expected <- heard):");for(const [k,h] of RES.miss.slice(-25))L.push("  "+tn(E[k].im)+" <- "+h);
+ L.push("heard (last 60): "+heardWords().slice(-60).join(" "));
+ L.push("raw:");for(const r of raw.slice(0,22))L.push("  "+r);
+ L.push("log:");for(const r of LOG.slice(-25))L.push("  "+r);return L.join("\n")}
+function alertBox(t){$("copied").textContent=t}
+$("copy").onclick=async()=>{const t=report();try{await navigator.clipboard.writeText(t);alertBox("نُسخ التقرير. الصقه في المحادثة مع Claude.")}catch(e){const a=$("rep");a.style.display="block";a.value=t;a.focus();a.select();alertBox("انسخ النص من المربع يدويًا.")}};
+addEventListener("visibilitychange",()=>{log("visibility "+document.visibilityState);if(document.visibilityState==="visible"&&on&&wl&&wl.released)wake()});
+show(1);envUI();stats();
+}
+</script>
+</body>
+</html>
