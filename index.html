@@ -124,6 +124,9 @@ textarea{display:none;width:100%;font:inherit;font-size:16px;padding:6px;border:
 @keyframes rise{from{opacity:0;transform:translateY(.25em);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
 .w.ok{color:var(--ink)}
 .w.pre{color:var(--muted)}
+.w.unk,.w.fgd{cursor:pointer}
+#fgPop{position:fixed;z-index:60;background:var(--paper);border:1px solid var(--muted);border-radius:10px;padding:6px;display:flex;gap:6px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#fgPop button{font:600 15px "Noto Naskh Arabic",sans-serif;padding:8px 12px;border-radius:8px;border:0;color:#fff}
 .w.unk{color:var(--ink);text-decoration:underline dotted var(--muted);text-underline-offset:6px}
 .found{display:none;max-width:720px;margin:12px auto 0;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 12px;text-align:center;font-size:14px;color:var(--muted)}
 .found .q{font:19px/1.8 "Amiri Quran",Amiri,serif;color:var(--ink)}
@@ -355,7 +358,9 @@ function advance(s){st[cur].s=s;const p=cur;cur++;paint(p);if(cur<N)paint(cur);b
  if(cur<N){const e=$("w"+cur);if(e&&cur%6===0)e.scrollIntoView({block:"center",behavior:"smooth"})}
  if(cur>=N)finish()}
 function ok(){advance(st[cur].help?"help":st[cur].hint?"hint":st[cur].tries?"fix":"ok")}
-function wrong(h){const now=Date.now();if(wrongAt===cur&&now-wrongT<4000){wrongT=now;return}note("err",cur);wrongAt=cur;wrongT=now;st[cur].tries++;st[cur].heard=h;tone(170,.35,"square");if(navigator.vibrate)navigator.vibrate([80,60,80]);
+let fgT=null;
+function wrong(h){if(FORGIVE){const at=cur;st[at].heard=h;clearTimeout(fgT);fgT=setTimeout(()=>{if(cur===at&&running&&st[at]&&st[at].s==="pend")wrong0(h)},2500);$("heard").textContent="سُمع: «"+h+"»";return}wrong0(h)}
+function wrong0(h){const now=Date.now();if(wrongAt===cur&&now-wrongT<4000){wrongT=now;return}note("err",cur);wrongAt=cur;wrongT=now;st[cur].tries++;st[cur].heard=h;tone(170,.35,"square");if(navigator.vibrate)navigator.vibrate([80,60,80]);
  const e=$("w"+cur);if(e){e.classList.remove("wrong");void e.offsetWidth;e.classList.add("wrong")}
  $("heard").innerHTML=`<span class="badc">سُمع: «${esc(h)}» — ليست الكلمة، أعد</span>`}
 function tryMatch(t,i,w,end){if(w<0||w>=N)return 0;
@@ -417,7 +422,7 @@ function process(text,fin,soft){LASTTXT=text;const t=split(text);const cr=!!(car
   if(rp!=null&&rp<cur&&(tryMatch(t,i,cur+1,end)||tryMatch(t,i,cur+2,end)))rp=null;
   if(rp!=null&&rp<cur){let m=0;for(let x=Math.max(START,rp-3);x<Math.min(cur,rp+6)&&!m;x++){const q=tryMatch(t,i,x,end);if(q){rp=x+1;i+=q;m=1}}
    if(m)continue;if(!fin&&i>=end-1)break;rp++;i++;continue}
-  if(flag&&(r=tryMatch(t,i,cur+1,end))){st[cur].s="err";const p=cur;cur++;paint(p);if(cur<N)paint(cur);flag=false;said=true;if(cur>=N){finish();continue}continue}
+  if(flag&&(r=tryMatch(t,i,cur+1,end))){st[cur].s=FORGIVE&&!st[cur].tries?"unk":"err";const p=cur;cur++;paint(p);if(cur<N)paint(cur);flag=false;said=true;if(cur>=N){finish();continue}continue}
   let sk=0;for(let k=1;k<=2&&!sk;k++){if(cur+k>=N)break;const q=tryMatch(t,i,cur+k,end);if(!q)continue;
    if((i+q<end&&tryMatch(t,i+q,cur+k+1,end))||(cur+k===N-1&&fin))sk=k}
   if(sk){for(let k=0;k<sk;k++){note("skip",cur);st[cur].s="skip";cur++;paint(cur-1)}if(cur<N)paint(cur);tone(170,.35,"square");continue}
@@ -840,7 +845,7 @@ $("ghImpBtn").onclick=()=>{let d;try{d=JSON.parse($("ghImp").value.trim());if(d&
 
 function skipLink(){if(!LINK)return;for(const x of LINK.line)if(x.e==null&&st[x.i].s==="pend")st[x.i].s="pre";cur=N;finish()}
 let SESS=[];
-function finish(){const pi=W.map((w,i)=>i).filter(i=>!W[i].link),good=pi.filter(i=>st[i].s==="ok").length,pre=pi.filter(i=>st[i].s==="pre").length,NN=pi.length-pre,base=(secOf(PG)||{}).nocount?0:W.filter(w=>!w.link&&w.s<FROM(PG)).length;
+function finish(){const pi=W.map((w,i)=>i).filter(i=>!W[i].link),good=pi.filter(i=>st[i].s==="ok"||st[i].s==="unk").length,pre=pi.filter(i=>st[i].s==="pre").length,NN=pi.length-pre,base=(secOf(PG)||{}).nocount?0:W.filter(w=>!w.link&&w.s<FROM(PG)).length;
  const bad=W.map((w,i)=>[w,st[i]]).filter(([,s])=>s.s!=="ok"&&s.s!=="pre"&&s.s!=="unk").map(([w,s])=>({d:w.d,ay:w.ay,s:s.s==="help"&&s.hr?"hr":s.s,h:s.heard||"",link:!!w.link}));
  const carry=LINK?LINK.line.filter(x=>x.e==null).map(x=>st[x.i].s):null,linkP=LINK&&LINK.p;
  const S=load();if(pre===base){S.best=Math.max(S.best||0,good);S.last=good}try{localStorage.setItem("tilawa-p"+PG,JSON.stringify(S))}catch(e){}
@@ -889,6 +894,13 @@ function heardView(on){$("heard").classList.toggle("off",!on);$("heardBtn").text
 let FORGIVE=(()=>{try{const v=localStorage.getItem("tilawa-forgive");if(v!=null)return v==="1"}catch(e){}return !/Chrome\//.test(navigator.userAgent)})();
 function fgView(){$("fgBtn").textContent=FORGIVE?"التسامح مع أخطاء السماع: مُفعَّل":"التسامح مع أخطاء السماع: مُطفأ"}fgView();
 $("fgBtn").onclick=()=>{FORGIVE=!FORGIVE;try{localStorage.setItem("tilawa-forgive",FORGIVE?"1":"0")}catch(e){}fgView()};
+function fgClose(){const o=$("fgPop");if(o)o.remove()}
+$("text").addEventListener("click",ev=>{const e=ev.target.closest(".w");if(!e)return;const i=+e.id.slice(1);if(!st[i]||!(st[i].s==="unk"||st[i].fg))return;ev.stopPropagation();fgClose();
+ const b=document.createElement("div");b.id="fgPop";
+ b.innerHTML=`<button data-s="fix" style="background:var(--fix)">أصفر</button><button data-s="err" style="background:var(--bad)">أحمر</button>${st[i].fg?`<button data-s="unk" style="background:var(--muted)">كما كان</button>`:""}`;
+ document.body.appendChild(b);const r=e.getBoundingClientRect();b.style.top=Math.max(4,r.top-b.offsetHeight-6)+"px";b.style.left=Math.max(4,Math.min(innerWidth-b.offsetWidth-4,r.left+r.width/2-b.offsetWidth/2))+"px";
+ b.onclick=x=>{x.stopPropagation();const k=x.target.dataset.s;if(!k)return;st[i].s=k;st[i].fg=k!=="unk";if(k==="err")note("err",i);const el=$("w"+i);if(el)el.className=`w ${k}${st[i].fg?" fgd":""}${i===cur?" cur":""}`;fgClose()}});
+document.addEventListener("click",e=>{if(!e.target.closest("#fgPop"))fgClose()},true);document.addEventListener("scroll",fgClose,true);
 $("heardBtn").onclick=()=>{const on=$("heard").classList.contains("off");heardView(on);if(on)$("heard").scrollIntoView({block:"center",behavior:"smooth"})};
 try{heardView(!!localStorage.getItem("tilawa-heard"))}catch(e){heardView(false)}
 $("pickBtn").onclick=()=>openDrawer("pages");$("infoBtn").onclick=()=>openDrawer("info");$("dClose").onclick=closeDrawer;
