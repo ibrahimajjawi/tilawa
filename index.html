@@ -124,6 +124,7 @@ textarea{display:none;width:100%;font:inherit;font-size:16px;padding:6px;border:
 @keyframes rise{from{opacity:0;transform:translateY(.25em);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
 .w.ok{color:var(--ink)}
 .w.pre{color:var(--muted)}
+.w.unk{color:var(--ink);text-decoration:underline dotted var(--muted);text-underline-offset:6px}
 .found{display:none;max-width:720px;margin:12px auto 0;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 12px;text-align:center;font-size:14px;color:var(--muted)}
 .found .q{font:19px/1.8 "Amiri Quran",Amiri,serif;color:var(--ink)}
 .btn.find{background:var(--frame);border-color:var(--frame);color:var(--paper);font-weight:600}.btn.find.rec{background:var(--bad);border-color:var(--bad);color:#fff}
@@ -203,7 +204,7 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
 <p>الاستعاذة والبسملة في أول القراءة لا تُحسبان، وإعادة الكلمة التي قبلها لا تُعدّ خطأ. وإن عُدّت كلمة قرأتها صحيحة خطأً، فاضغط «إظهار ما يسمعه الجهاز» أسفل الصفحة، وانظر ما كُتب في مربع «سُمع».</p>
 <p>أوامر بالصوت (بالإنجليزية): «repeat the verse» تقرأ عليك الآية التي أنت فيها من أولها لتعيدها، و«tell me the next verse» تقرأ عليك بقية الآية ثم تسمع إعادتك وتتحقّق منها. والآيات والتلميحات تُقرأ بصوت الشيخ ياسر الدوسري.</p></div>
 <details class="srs logx" id="logx"><summary><span class="t">سجل القراءة<small id="logMeta"></small></span><span class="chev">⌄</span></summary><div class="inner" id="logBody"></div></details>
-<div class="row" style="margin-top:14px"><button class="btn" id="infoBtn">ما الذي يكتشفه التسميع وما لا يكتشفه؟</button><button class="btn" id="heardBtn">إظهار ما يسمعه الجهاز</button></div>
+<div class="row" style="margin-top:14px"><button class="btn" id="infoBtn">ما الذي يكتشفه التسميع وما لا يكتشفه؟</button><button class="btn" id="heardBtn">إظهار ما يسمعه الجهاز</button><button class="btn" id="fgBtn"></button></div>
 <div class="dbg" id="drawer" hidden><div class="drw" role="dialog" aria-modal="true"><div class="dhead"><b id="dTitle"></b><button class="btn" id="dClose" aria-label="إغلاق">✕</button></div><div id="dBody"><div class="pages" id="pages"></div><div id="dInfo"></div></div></div></div>
 </div>
 
@@ -392,6 +393,11 @@ function process(text,fin,soft){LASTTXT=text;const t=split(text);const cr=!!(car
   /* three words written as one (إِن شَاءَ اللَّهُ → «انشاءالله» / «انشالله») */
   if(cur+2<N&&W[cur].nt===1&&W[cur+1].nt===1&&W[cur+2].nt===1){const c3=tn(W[cur].im)+tn(W[cur+1].im)+tn(W[cur+2].im);if(c3.length>=6&&same(t[i],c3)){lastTok=t[i];ok();ok();ok();i++;rp=null;continue}}
   if(cur+1<N&&W[cur].nt===1&&W[cur+1].nt===1){const a=tn(W[cur].im),b=tn(W[cur+1].im);const U=x=>x.replace(/[يوى]/g,"ا");if([...(W[cur].wj?[W[cur].wj+W[cur+1].wj]:[]),a+b,a.replace(/ا$/,"")+b,a.replace(/[ياو]$/,"")+b.replace(/^ال(?=[تثدذرزسشصضطظلن])/,""),/* noon merged into a following ل / ر (لَئِن لَّمْ → «لإلم») */a.replace(/ن$/,"")+(/^[لر]/.test(b)?b:"\u0000"),/* «هُوَ» at a stop runs into the word before it (مَتَىٰ هُوَ → «متاه») */(b==="هو"?a+"ه":"\u0000")].some(c=>c.length>=4&&(same(t[i],c)||(c.length>=4&&U(t[i])===U(c))))){lastTok=t[i];ok();if(cur<N)ok();i++;rp=null;continue}}
+  /* forgiving mode (Apple's recognizer garbles or drops rare Quranic words): if the next words you said match the next words of the page,
+     the word it missed is left unmarked (dotted) instead of counted as a mistake */
+  if(FORGIVE&&!(rp!=null&&rp<cur)){let g=-1,a=0;
+   for(let j=0;j<=3&&g<0;j++){const ii=i+j;if(ii>=end)break;for(let k=j?0:1;k<=(j?2:1)&&g<0;k++){if(cur+k>=N)break;const q=tryMatch(t,ii,cur+k,end);if(q&&((ii+q<end&&tryMatch(t,ii+q,cur+k+1,end))||(cur+k===N-1&&fin))){g=k;a=ii}}}
+   if(g>=0){const hh=t.slice(i,a).join(" ");for(let k=0;k<g;k++){st[cur].s="unk";st[cur].heard=hh;cur++;paint(cur-1)}if(cur<N)paint(cur);i=a;flag=false;rp=null;continue}}
   /* a skipped word: you said the next two words of the page in order. That beats "going back", even if the word also appears earlier on the page */
   if(!(rp!=null&&rp<cur)){let k2=0;for(let k=1;k<=2&&!k2;k++){if(cur+k>=N)break;const q=tryMatch(t,i,cur+k,end);if(q&&i+q<end&&tryMatch(t,i+q,cur+k+1,end))k2=k}
    if(k2){for(let k=0;k<k2;k++){note("skip",cur);st[cur].s="skip";cur++;paint(cur-1)}if(cur<N)paint(cur);tone(170,.35,"square");flag=false;continue}}
@@ -835,7 +841,7 @@ $("ghImpBtn").onclick=()=>{let d;try{d=JSON.parse($("ghImp").value.trim());if(d&
 function skipLink(){if(!LINK)return;for(const x of LINK.line)if(x.e==null&&st[x.i].s==="pend")st[x.i].s="pre";cur=N;finish()}
 let SESS=[];
 function finish(){const pi=W.map((w,i)=>i).filter(i=>!W[i].link),good=pi.filter(i=>st[i].s==="ok").length,pre=pi.filter(i=>st[i].s==="pre").length,NN=pi.length-pre,base=(secOf(PG)||{}).nocount?0:W.filter(w=>!w.link&&w.s<FROM(PG)).length;
- const bad=W.map((w,i)=>[w,st[i]]).filter(([,s])=>s.s!=="ok"&&s.s!=="pre").map(([w,s])=>({d:w.d,ay:w.ay,s:s.s==="help"&&s.hr?"hr":s.s,h:s.heard||"",link:!!w.link}));
+ const bad=W.map((w,i)=>[w,st[i]]).filter(([,s])=>s.s!=="ok"&&s.s!=="pre"&&s.s!=="unk").map(([w,s])=>({d:w.d,ay:w.ay,s:s.s==="help"&&s.hr?"hr":s.s,h:s.heard||"",link:!!w.link}));
  const carry=LINK?LINK.line.filter(x=>x.e==null).map(x=>st[x.i].s):null,linkP=LINK&&LINK.p;
  const S=load();if(pre===base){S.best=Math.max(S.best||0,good);S.last=good}try{localStorage.setItem("tilawa-p"+PG,JSON.stringify(S))}catch(e){}
  const hidden=$("page").classList.contains("hide"),full=pre===base;let g=0,prev=null;
@@ -880,6 +886,9 @@ function openDrawer(kind){$("drawer").hidden=false;const pg=kind==="pages";$("pa
 function closeDrawer(){$("drawer").hidden=true}
 /* the box with what the recognizer heard: off by default, for when a correct word is marked wrong */
 function heardView(on){$("heard").classList.toggle("off",!on);$("heardBtn").textContent=on?"إخفاء ما يسمعه الجهاز":"إظهار ما يسمعه الجهاز";try{localStorage.setItem("tilawa-heard",on?"1":"")}catch(e){}}
+let FORGIVE=(()=>{try{const v=localStorage.getItem("tilawa-forgive");if(v!=null)return v==="1"}catch(e){}return !/Chrome\//.test(navigator.userAgent)})();
+function fgView(){$("fgBtn").textContent=FORGIVE?"التسامح مع أخطاء السماع: مُفعَّل":"التسامح مع أخطاء السماع: مُطفأ"}fgView();
+$("fgBtn").onclick=()=>{FORGIVE=!FORGIVE;try{localStorage.setItem("tilawa-forgive",FORGIVE?"1":"0")}catch(e){}fgView()};
 $("heardBtn").onclick=()=>{const on=$("heard").classList.contains("off");heardView(on);if(on)$("heard").scrollIntoView({block:"center",behavior:"smooth"})};
 try{heardView(!!localStorage.getItem("tilawa-heard"))}catch(e){heardView(false)}
 $("pickBtn").onclick=()=>openDrawer("pages");$("infoBtn").onclick=()=>openDrawer("info");$("dClose").onclick=closeDrawer;
