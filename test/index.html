@@ -60,7 +60,7 @@ label{font-size:15px}
   <select id="pg" aria-label="الصفحة"></select>
   <button id="go" class="main">ابدأ الاستماع</button>
  </div>
- <p class="hint">ابدأ القراءة بعد سماع النغمة. الكلمة المظلّلة هي التي ينتظرها الاختبار.</p>
+ <p class="hint">ابدأ القراءة بعد سماع النغمة. الكلمة المظلّلة هي التي ينتظرها الاختبار. وفي أثناء الصفحة توقّف مرّةً عن القراءة نصف دقيقة ثم أكمل، لنرى هل يعود الاستماع وحده.</p>
 </section>
 
 <section class="card"><div id="page"></div></section>
@@ -225,19 +225,23 @@ $("again").onclick=()=>{reset();log("page reset")};
 
 /* ---------- reciter audio ---------- */
 const BUFS={},AUD={how:"",webm:"",m4a:"",el:"",session:"none",state:""};
-function ast(t){$("aust").textContent=t}
+function ast(t){$("aust").textContent=t;$("play").disabled=$("play2").disabled=!!playing||!D.au[PG]}
 function session(kind){if(!navigator.audioSession){AUD.session="unsupported";return}try{navigator.audioSession.type=kind;AUD.session=kind}catch(e){AUD.session="error "+e.name}}
 function decode(ab){return new Promise((res,rej)=>{try{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)}catch(e){rej(e)}})}
+const TM={};
+async function timed(k,ext){const t0=performance.now();const ab=await (await fetch("au/"+k+"."+ext)).arrayBuffer();const t1=performance.now();const b=await decode(ab);const t2=performance.now();
+ TM[ext]=`${ext}: download ${Math.round(t1-t0)}ms + decode ${Math.round(t2-t1)}ms`;log(TM[ext]);return b}
 async function loadAu(pair){const k=String(pair).padStart(3,"0");if(BUFS[k])return BUFS[k];const t=performance.now();
- try{const ab=await (await fetch("au/"+k+".webm")).arrayBuffer();BUFS[k]=await decode(ab);AUD.how="webm"}
- catch(e){AUD.webm=String(e&&e.name||e);log("webm decode failed: "+AUD.webm);
-  const ab=await (await fetch("au/"+k+".m4a")).arrayBuffer();BUFS[k]=await decode(ab);AUD.how="m4a"}
- decodeMs=Math.round(performance.now()-t);return BUFS[k]}
+ try{BUFS[k]=await timed(k,"webm");AUD.how="webm"}
+ catch(e){AUD.webm=String(e&&e.name||e);log("webm decode failed: "+AUD.webm);BUFS[k]=await timed(k,"m4a");AUD.how="m4a"}
+ decodeMs=Math.round(performance.now()-t);
+ if(AUD.how==="webm"&&!TM.m4a)setTimeout(()=>timed(k,"m4a").catch(e=>{TM.m4a="m4a failed "+(e&&e.name||e)}),20000);
+ return BUFS[k]}
 function segNow(){const w=E[Math.min(RES.i,N-1)];return [w,D.au[PG]&&D.au[PG][w.s*1000+w.a]]}
 let tRes=0;
-$("play").onclick=async()=>{unlock();session(on?"play-and-record":"playback");const [w,seg]=segNow();if(!seg)return;
- ast("جارٍ تحميل الصوت…");
- let buf;try{buf=await loadAu(seg[0])}catch(e){AUD.m4a=String(e&&e.name||e);ENV.audio="<span class=n>تعذّر فتح الملف</span>";envUI();ast("تعذّر فتح ملف الصوت ("+AUD.webm+" / "+AUD.m4a+"). جرّب الزر الثاني.");log("decode failed both");return}
+$("play").onclick=async()=>{if(playing)return;unlock();session(on?"play-and-record":"playback");const [w,seg]=segNow();if(!seg)return;
+ playing=true;ast("جارٍ تحميل الصوت…");
+ let buf;try{buf=await loadAu(seg[0])}catch(e){playing=false;AUD.m4a=String(e&&e.name||e);ENV.audio="<span class=n>تعذّر فتح الملف</span>";envUI();ast("تعذّر فتح ملف الصوت ("+AUD.webm+" / "+AUD.m4a+"). جرّب الزر الثاني.");log("decode failed both");return}
  try{if(ac.state!=="running")await ac.resume()}catch(e){}
  AUD.state=ac.state;ENV.audio="<span class=y>فُتح الملف ("+AUD.how+")</span>";envUI();
  plays++;holdMic=$("stopmic").checked&&on;micDuring=on?(holdMic?"stopped":"kept on"):"mic was off";
@@ -252,7 +256,7 @@ $("play").onclick=async()=>{unlock();session(on?"play-and-record":"playback");co
  src.start(0,seg[1],seg[2])};
 /* second way: a plain audio element (iPhone plays these even with the silent switch on) */
 let EL=null;
-$("play2").onclick=()=>{const [w,seg]=segNow();if(!seg)return;const k=String(seg[0]).padStart(3,"0");
+$("play2").onclick=()=>{if(playing)return;const [w,seg]=segNow();if(!seg)return;const k=String(seg[0]).padStart(3,"0");
  try{EL&&EL.pause()}catch(e){}
  EL=new Audio("au/"+k+".m4a");EL.preload="auto";EL.muted=true;let seekd=false;
  EL.addEventListener("loadedmetadata",()=>{EL.currentTime=seg[1]});EL.addEventListener("seeked",()=>{if(!seekd){seekd=true;EL.muted=false}});
@@ -260,9 +264,9 @@ $("play2").onclick=()=>{const [w,seg]=segNow();if(!seg)return;const k=String(seg
  const done=()=>{if(!playing)return;const b=allWords().length;cuts.push([ignFrom,b]);ignFrom=-1;playing=false;ast("انتهى التشغيل (الطريقة الثانية).");$("rate").classList.add("show");heard()};
  EL.addEventListener("timeupdate",()=>{if(seekd&&EL.currentTime>=seg[1]+seg[2])EL.pause()});
  EL.addEventListener("pause",()=>{if(seekd)setTimeout(done,700)});
- EL.addEventListener("error",()=>{AUD.el="error "+(EL.error&&EL.error.code);ast("تعذّر التشغيل بالطريقة الثانية أيضًا.");playing=false;log("audio element error")});
+ EL.addEventListener("error",()=>{AUD.el="error "+(EL.error&&EL.error.code);playing=false;ast("تعذّر التشغيل بالطريقة الثانية أيضًا.");log("audio element error")});
  ast("جارٍ التشغيل بالطريقة الثانية…");
- const p=EL.play();if(p&&p.then)p.then(()=>{AUD.el="ok";ast("يُشغَّل الآن (الطريقة الثانية).");log("audio element playing")},e=>{AUD.el="refused "+e.name;ast("رفض الجهاز التشغيل: "+e.name);playing=false;log("audio element refused "+e.name)})};
+ const p=EL.play();if(p&&p.then)p.then(()=>{AUD.el="ok";ast("يُشغَّل الآن (الطريقة الثانية).");log("audio element playing")},e=>{AUD.el="refused "+e.name;playing=false;ast("رفض الجهاز التشغيل: "+e.name);log("audio element refused "+e.name)})};
 document.querySelectorAll("#rate button").forEach(b=>b.onclick=()=>{rating=b.dataset.r+" ("+micDuring+(AUD.how?", "+AUD.how:"")+")";$("rate").classList.remove("show");stats();log("rated "+rating)});
 
 /* ---------- stats + report ---------- */
@@ -281,6 +285,7 @@ function report(){const ok=RES.st.filter(s=>s===1).length,bad=RES.st.filter(s=>s
  L.push(`firstResultMs=${Math.round(tFirst)} events=${evN} gapMedian=${med(gaps)} gapP90=${p90(gaps)} wordsPerUpdate=${adds.length?(adds.reduce((a,b)=>a+b,0)/adds.length).toFixed(2):"-"} cumulative=${cum}`);
  L.push(`ends=${ends} restarts=${restarts} restartFails=${rfail} micDownMs=${Math.round(downMs)} errors=${errs.join(",")||"none"}`);
  L.push(`audio decodeMs=${decodeMs} plays=${plays} sound=${rating||"-"} resumeAfterAudio=${resume||"-"} format=${AUD.how||"-"} webmErr=${AUD.webm||"-"} m4aErr=${AUD.m4a||"-"} ctx=${AUD.state||"-"} session=${AUD.session} element=${AUD.el||"-"}`);
+ L.push("timing: "+(TM.webm||"-")+" | "+(TM.m4a||"-"));
  L.push("wrong words (expected <- heard):");for(const [k,h] of RES.miss.slice(-25))L.push("  "+tn(E[k].im)+" <- "+h);
  L.push("heard (last 60): "+heardWords().slice(-60).join(" "));
  L.push("raw:");for(const r of raw.slice(0,22))L.push("  "+r);
