@@ -360,6 +360,13 @@ function tryMatch(t,i,w,end){if(w<0||w>=N)return 0;
  if(w>0&&W[w-1].mqj&&!W[w].mqj&&i<end&&LNRE.test(t[i])){let k=0;while(i+k<end&&k<5&&LNRE.test(t[i+k]))k++;const r=tryMatch(t,i+k,w,end);if(r)return k+r}
  for(const seq of W[w].alts){if(i+seq.length<=end&&seq.every((x,k)=>same(t[i+k],x)))return seq.length}
  if(i+1<end&&same(t[i]+t[i+1],W[w].im))return 2;return 0}
+/* a compact record of everything the browser's recognizer sent (each update stored as: time, page, result number, final?, letters kept, new text),
+   saved with your review so a bad reading can be replayed exactly. The last 1500 updates are kept. */
+let RL={},rlT=null;
+function rawPush(x){try{SR.rlog=SR.rlog||[];SR.rlog.push(x);if(SR.rlog.length>1500)SR.rlog.splice(0,SR.rlog.length-1500);clearTimeout(rlT);rlT=setTimeout(srSave,20000)}catch(_){}}
+function rawMark(k){if(k==="S")RL={};rawPush([Date.now(),PG,k])}
+function rawLog(e){try{for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript,old=RL[i]||"";let k=0;while(k<old.length&&k<t.length&&old[k]===t[k])k++;
+ if(t===old&&!e.results[i].isFinal)continue;RL[i]=t;rawPush([Date.now(),PG,i,e.results[i].isFinal?1:0,k,t.slice(k)])}}catch(_){}}
 let rp=null,lastTok="",wrongAt=-1,wrongT=0,LASTTXT="",dbgT=null;
 /* a short record of words marked wrong or skipped, with what the recognizer heard: saved with your review, so a wrongly marked word can be looked into */
 function note(k,i){try{const w=W[i];if(!w)return;SR.dbg=SR.dbg||[];SR.dbg.push({t:Date.now(),p:PG,s:w.s,a:w.ay,w:tn(w.im),k,h:String(LASTTXT).trim().split(/\s+/).slice(-8).join(" ")});if(SR.dbg.length>60)SR.dbg.splice(0,SR.dbg.length-60);clearTimeout(dbgT);dbgT=setTimeout(srSave,4000)}catch(e){}}
@@ -611,9 +618,9 @@ function start(){wake(true);audioUnlock();aelUnlock();if(cur>=N)reset();if(KB){k
  if(DICT){STARTING=true;DICT.start().catch(e=>{running=false;STARTING=false;btn();if(!navigator.onLine){NETWANT=true;netUI();return}$("msg").textContent=String(e&&e.message||e).includes("not_granted")?"لم تسمح باستعمال الميكروفون.":"تعذّر تشغيل الإملاء، فاضغط «ابحث بالتلاوة» مرة أخرى."});running=true;btn();setTimeout(announce,300);return}
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){kbMode();return}
  rec=new SR();rec.lang="ar-SA";rec.continuous=true;rec.interimResults=true;
- rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)onFinal(r[0].transcript);else onPartial(r[0].transcript)}};
+ rec.onresult=e=>{rawLog(e);for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)onFinal(r[0].transcript);else onPartial(r[0].transcript)}};
  rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed")kbMode();else if(e.error==="network"||!navigator.onLine){NETWANT=true;running=false;btn();netUI()}};
- rec.onend=()=>{if(running){try{rec.start()}catch(_){}}};rec.onstart=micOn;STARTING=true;running=true;btn();try{rec.start()}catch(_){}setTimeout(announce,300)}
+ rec.onend=()=>{rawMark("E");if(running){try{rec.start()}catch(_){}}};rec.onstart=()=>{rawMark("S");micOn()};STARTING=true;running=true;btn();try{rec.start()}catch(_){}setTimeout(announce,300)}
 /* no connection: say so, keep the page and progress, and pick up listening and syncing when it returns */
 let NETWANT=false;function netUI(){const off=!navigator.onLine;let b=$("netbar");if(!b){b=document.createElement("div");b.id="netbar";document.body.prepend(b)}
  b.hidden=!off;b.textContent="لا يوجد اتصال بالإنترنت — تقدّمك محفوظ على الجهاز، وسأكمل الاستماع وحفظ المراجعة في حسابك حين يعود الاتصال."}
