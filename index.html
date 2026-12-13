@@ -529,9 +529,12 @@ function isCmd(ar,raw){const r=String(raw).replace(/[ً-ٟ]/g,"");const tail=r.s
 let AIDX=null,ABUF=new Map(),ASRC=null;
 /* the website plays the recitation with an audio element: au/NNN.m4a (same timings as the .webm files) */
 let AEL=null,AELk=0,AELok=false;
-function aelUnlock(){if(AELok)return;try{AEL=AEL||new Audio();AEL.preload="auto";AEL.muted=true;if(!AELk){AEL.src="au/001.m4a";AELk=1}const p=AEL.play();if(p&&p.then)p.then(()=>{AEL.pause();AEL.muted=false;AELok=true},()=>{AEL.muted=false})}catch(e){}}
-function playPiece(k,off,dur){return new Promise((res,rej)=>{if(!AEL){AEL=new Audio();AEL.preload="auto"}AEL.muted=false;let fin=false,iv=0,to=0;
- const end=ok=>{if(fin)return;fin=true;clearInterval(iv);clearTimeout(to);try{AEL.pause()}catch(_){}AEL.onerror=null;ok===false?rej(0):res()};
+let AELbusy=false;
+/* any playback the app did not ask for (iPhone resuming the silent unlock after the mic starts) is stopped at once */
+function aelGuard(){if(AEL&&!AEL._g){AEL._g=1;AEL.addEventListener("playing",()=>{if(!AELbusy){try{AEL.pause()}catch(_){}AEL.muted=true}})}}
+function aelUnlock(){if(AELok)return;try{AEL=AEL||new Audio();AEL.preload="auto";aelGuard();AEL.muted=true;if(!AELk){AEL.src="au/001.m4a";AELk=1}const p=AEL.play();if(p&&p.then)p.then(()=>{AEL.pause();AELok=true},()=>{try{AEL.pause()}catch(_){}})}catch(e){}}
+function playPiece(k,off,dur){return new Promise((res,rej)=>{if(!AEL){AEL=new Audio();AEL.preload="auto"}aelGuard();AELbusy=true;AEL.muted=false;let fin=false,iv=0,to=0;
+ const end=ok=>{if(fin)return;fin=true;clearInterval(iv);clearTimeout(to);AELbusy=false;try{AEL.pause()}catch(_){}AEL.muted=true;AEL.onerror=null;ok===false?rej(0):res()};
  AEL.onerror=()=>end(false);
  const go=()=>{try{AEL.currentTime=off}catch(_){}const p=AEL.play();if(p&&p.catch)p.catch(()=>end(false));iv=setInterval(()=>{if(AEL.currentTime>=off+dur-.03)end()},25);to=setTimeout(()=>end(),(dur+6)*1000)};
  if(AELk!==k){AELk=k;AEL.src="au/"+String(k).padStart(3,"0")+".m4a";AEL.addEventListener("loadedmetadata",go,{once:true});AEL.load()}else if(AEL.readyState>=1)go();else AEL.addEventListener("loadedmetadata",go,{once:true})})}
