@@ -205,7 +205,7 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
 <p>يكتشف: الكلمة الخطأ، والكلمة المتروكة، والكلمة المبدلة بغيرها، وزيادة حرف أو نقصه في الكلمة غالبًا (مثل «الذين» بدل «والذين»).</p>
 <p>لا يكتشف: أخطاء الحركات والتجويد والمدود والغنن، لأن التعرّف على الكلام يكتب الحروف دون التشكيل. فهو لضبط الحفظ لا لضبط الأداء.</p>
 <p>الاستعاذة والبسملة في أول القراءة لا تُحسبان، وإعادة الكلمة التي قبلها لا تُعدّ خطأ. وإن عُدّت كلمة قرأتها صحيحة خطأً، فاضغط «إظهار ما يسمعه الجهاز» أسفل الصفحة، وانظر ما كُتب في مربع «سُمع».</p>
-<p>أوامر بالصوت (بالإنجليزية): «repeat the verse» تقرأ عليك الآية التي أنت فيها من أولها لتعيدها، و«tell me the next verse» تقرأ عليك بقية الآية ثم تسمع إعادتك وتتحقّق منها. والآيات والتلميحات تُقرأ بصوت الشيخ ياسر الدوسري.</p></div>
+<p>أوامر بالصوت بالعربية (وهي أنسب للجوال): «الآية التالية»، «تكرار»، «ساعدني» أو «تلميح»، «صحيح»، «البداية». وبالإنجليزية: «repeat the verse» تقرأ عليك الآية التي أنت فيها من أولها لتعيدها، و«tell me the next verse» تقرأ عليك بقية الآية ثم تسمع إعادتك وتتحقّق منها. والآيات والتلميحات تُقرأ بصوت الشيخ ياسر الدوسري.</p></div>
 <details class="srs logx" id="logx"><summary><span class="t">سجل القراءة<small id="logMeta"></small></span><span class="chev">⌄</span></summary><div class="inner" id="logBody"></div></details>
 <div class="row" style="margin-top:14px"><button class="btn" id="infoBtn">ما الذي يكتشفه التسميع وما لا يكتشفه؟</button><button class="btn" id="heardBtn">إظهار ما يسمعه الجهاز</button><button class="btn" id="fgBtn"></button></div>
 <div class="dbg" id="drawer" hidden><div class="drw" role="dialog" aria-modal="true"><div class="dhead"><b id="dTitle"></b><button class="btn" id="dClose" aria-label="إغلاق">✕</button></div><div id="dBody"><div class="pages" id="pages"></div><div id="dInfo"></div></div></div></div>
@@ -539,8 +539,9 @@ const HN=/(هينت|هاينت|هينط|هاينط|هِنت|هينتس)/;
 const BG=/(بيقنينق|بيغينينغ|بيجنينج|بيغنينغ|بقنينق|بيجننج|بيقيننق|بيغينين|بيقنين|بيجنين)/;
 const RP=/(ريبيت|ريبت|ربيت|ريبيط|ريبيد|ربيد)/,CR=/(كوركت|كوريكت|كريكت|كوركط|كوريكط|كرِكت|كوريك ت|كور كت|كوريكد|كوركد)/;
 function isCmd(ar,raw){const r=String(raw).replace(/[ً-ٟ]/g,"");const tail=r.split(/\s+/).slice(-8).join(" ");
- /* Arabic commands (none of these words is in the Quran): صحيح، البداية، ساعدني / تلميح، كرّر، التالية */
- {const A=" "+split(tail).join(" ")+" ";if(/ صحيح /.test(A))return "ok";if(/ (ال)?بدايه /.test(A))return "beg";if(/ (ساعدني|تلميح) /.test(A))return "hint";if(/ كرر /.test(A))return "rep";if(/ (ال)?تالي(ه)? /.test(A))return "next"}
+ /* Arabic commands: none of these words is in the Quran, and none is one letter away from a Quran word
+   (so a misheard verse can't trigger one): صحيح، البداية، ساعدني / تلميح، تكرار، «الآية التالية» (both words) */
+ {const A=" "+split(tail).join(" ")+" ";if(/ صحيح /.test(A))return "ok";if(/ البدايه /.test(A))return "beg";if(/ (ساعدني|تلميح) /.test(A))return "hint";if(/ (ال)?تكرار /.test(A))return "rep";if(/ الايه التالي(ه)? /.test(A))return "next"}
  if(/\bcorrect\b/i.test(tail)||CR.test(tail))return "ok";
  if(/beginning|tell me the begin/i.test(tail)||BG.test(tail))return "beg";
  if(/\bhint\b/i.test(tail)||HN.test(tail))return "hint";
