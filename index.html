@@ -180,8 +180,8 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
  <div class="small" id="sync">التقدّم محفوظ على هذا الجهاز فقط.</div>
  <button class="btn" id="ghOpen" type="button">إعداد المزامنة</button>
  <div id="ghbox" hidden style="border:1px solid #ccc5;border-radius:12px;padding:10px;margin:8px 0">
-  <div class="small">للمزامنة بين الجوال والحاسوب: الصق «مفتاح GitHub» هنا مرة واحدة على كل جهاز. يبقى المفتاح على هذا الجهاز وحده.</div>
-  <input id="ghTok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="github_pat_…" style="width:100%;font-size:16px;padding:8px;margin:6px 0;box-sizing:border-box">
+  <div class="small">للمزامنة مع تطبيق Claude على الحاسوب: الصق هنا رابط Google Apps Script (ينتهي بـ ‎/exec) مرة واحدة. ويُقبل هنا أيضًا مفتاح GitHub القديم. يبقى المحفوظ على هذا الجهاز وحده.</div>
+  <input id="ghTok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%;font-size:16px;padding:8px;margin:6px 0;box-sizing:border-box">
   <div class="row"><button class="btn" id="ghSave" type="button">حفظ وتجربة</button> <button class="btn" id="ghForget" type="button">حذف المفتاح من هذا الجهاز</button></div>
   <div class="small" id="ghMsg"></div>
   <h4>نقل تقدّمك من نسخة Claude (مرة واحدة)</h4>
@@ -205,7 +205,7 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
 <p>يكتشف: الكلمة الخطأ، والكلمة المتروكة، والكلمة المبدلة بغيرها، وزيادة حرف أو نقصه في الكلمة غالبًا (مثل «الذين» بدل «والذين»).</p>
 <p>لا يكتشف: أخطاء الحركات والتجويد والمدود والغنن، لأن التعرّف على الكلام يكتب الحروف دون التشكيل. فهو لضبط الحفظ لا لضبط الأداء.</p>
 <p>الاستعاذة والبسملة في أول القراءة لا تُحسبان، وإعادة الكلمة التي قبلها لا تُعدّ خطأ. وإن عُدّت كلمة قرأتها صحيحة خطأً، فاضغط «إظهار ما يسمعه الجهاز» أسفل الصفحة، وانظر ما كُتب في مربع «سُمع».</p>
-<p>أوامر بالصوت بالعربية (وهي أنسب للجوال): «الآية التالية»، «تكرار»، «ساعدني» أو «تلميح»، «صحيح»، «البداية». وبالإنجليزية: «repeat the verse» تقرأ عليك الآية التي أنت فيها من أولها لتعيدها، و«tell me the next verse» تقرأ عليك بقية الآية ثم تسمع إعادتك وتتحقّق منها. والآيات والتلميحات تُقرأ بصوت الشيخ ياسر الدوسري.</p></div>
+<p>أوامر بالصوت بالعربية (وهي أنسب للجوال): «الآية التالية»، «ساعدني» أو «تلميح»، «صحيح»، «البداية». وبالإنجليزية: «repeat the verse» تقرأ عليك الآية التي أنت فيها من أولها لتعيدها، و«tell me the next verse» تقرأ عليك بقية الآية ثم تسمع إعادتك وتتحقّق منها. والآيات والتلميحات تُقرأ بصوت الشيخ ياسر الدوسري.</p></div>
 <details class="srs logx" id="logx"><summary><span class="t">سجل القراءة<small id="logMeta"></small></span><span class="chev">⌄</span></summary><div class="inner" id="logBody"></div></details>
 <div class="row" style="margin-top:14px"><button class="btn" id="infoBtn">ما الذي يكتشفه التسميع وما لا يكتشفه؟</button><button class="btn" id="heardBtn">إظهار ما يسمعه الجهاز</button><button class="btn" id="fgBtn"></button></div>
 <div class="dbg" id="drawer" hidden><div class="drw" role="dialog" aria-modal="true"><div class="dhead"><b id="dTitle"></b><button class="btn" id="dClose" aria-label="إغلاق">✕</button></div><div id="dBody"><div class="pages" id="pages"></div><div id="dInfo"></div></div></div></div>
@@ -540,8 +540,8 @@ const BG=/(بيقنينق|بيغينينغ|بيجنينج|بيغنينغ|بقن�
 const RP=/(ريبيت|ريبت|ربيت|ريبيط|ريبيد|ربيد)/,CR=/(كوركت|كوريكت|كريكت|كوركط|كوريكط|كرِكت|كوريك ت|كور كت|كوريكد|كوركد)/;
 function isCmd(ar,raw){const r=String(raw).replace(/[ً-ٟ]/g,"");const tail=r.split(/\s+/).slice(-8).join(" ");
  /* Arabic commands: none of these words is in the Quran, and none is one letter away from a Quran word
-   (so a misheard verse can't trigger one): صحيح، البداية، ساعدني / تلميح، تكرار، «الآية التالية» (both words) */
- {const A=" "+split(tail).join(" ")+" ";if(/ صحيح /.test(A))return "ok";if(/ البدايه /.test(A))return "beg";if(/ (ساعدني|تلميح) /.test(A))return "hint";if(/ (ال)?تكرار /.test(A))return "rep";if(/ الايه التالي(ه)? /.test(A))return "next"}
+   (so a misheard verse can't trigger one): صحيح، البداية، ساعدني / تلميح، «الآية التالية» (both words) */
+ {const A=" "+split(tail).join(" ")+" ";if(/ صحيح /.test(A))return "ok";if(/ البدايه /.test(A))return "beg";if(/ (ساعدني|تلميح) /.test(A))return "hint";if(/ الايه التالي(ه)? /.test(A))return "next"}
  if(/\bcorrect\b/i.test(tail)||CR.test(tail))return "ok";
  if(/beginning|tell me the begin/i.test(tail)||BG.test(tail))return "beg";
  if(/\bhint\b/i.test(tail)||HN.test(tail))return "hint";
@@ -817,6 +817,16 @@ function ghTok(){try{return localStorage.getItem("tilawa-gh")||""}catch(e){retur
 const b64e=x=>{const b=new TextEncoder().encode(x);let s="";for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(s)};
 const b64d=x=>new TextDecoder().decode(Uint8Array.from(atob(String(x).replace(/\s/g,"")),c=>c.charCodeAt(0)));
 function ghReq(method,body){return fetch(GH.api+(method==="GET"?"?t="+Date.now():""),{method,cache:"no-store",headers:Object.assign({Authorization:"Bearer "+ghTok(),Accept:"application/vnd.github+json"},body?{"Content-Type":"application/json"}:{}),body:body?JSON.stringify(body):undefined})}
+/* Google Drive sync: the key field may hold the address of your own Google Apps Script (script.google.com/macros/s/…/exec),
+   which reads and writes the progress document in your Google Drive; the Claude app (laptop) syncs with the same document */
+const isDrv=()=>/^https:\/\/script\.google(usercontent)?\.com\//.test(ghTok());let DRV=null;
+function drReq(body){const u=ghTok();return body?fetch(u,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)}):fetch(u+(u.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"})}
+async function drJson(r){if(!r.ok)throw ghErr(r);let j;try{j=await r.json()}catch(e){const x=new Error("drive");x.status=401;throw x}if(!j||typeof j!=="object"){const x=new Error("drive");x.status=401;throw x}if(j.err){const x=new Error(j.err);x.status=500;throw x}return j}
+const drRef={async get(){const j=await drJson(await drReq());DRV=j.v;return j.s&&j.s.trim()?{s:j.s}:null},
+ async set(d){let j=await drJson(await drReq({base:DRV,s:d.s}));
+  /* changed on the other device since this one read it: read and merge again, then save the merged copy */
+  if(j.conflict){await pull();j=await drJson(await drReq({base:DRV,s:JSON.stringify(SR)}))}
+  if(!j.ok)throw ghErr({status:409});DRV=j.v;ghState("ok")}};
 function ghErr(r){const e=new Error("github "+r.status);e.status=r.status;return e}
 const ghRef={async get(){const r=await ghReq("GET");if(r.status===404){GHSHA=null;return null}if(!r.ok)throw ghErr(r);const j=await r.json();GHSHA=j.sha;return{s:b64d(j.content)}},
  async set(d){const put=s=>ghReq("PUT",Object.assign({message:"progress "+new Date().toISOString().slice(0,16),content:b64e(s)},GHSHA?{sha:GHSHA}:{}));
@@ -824,14 +834,14 @@ const ghRef={async get(){const r=await ghReq("GET");if(r.status===404){GHSHA=nul
   /* changed on the other device since this one read it: read and merge again, then save the merged copy */
   if(r.status===409||r.status===422){await pull();r=await put(JSON.stringify(SR))}
   if(!r.ok)throw ghErr(r);const j=await r.json();GHSHA=j.content&&j.content.sha;ghState("ok")}};
-function ghState(k,extra){const m={ok:"المراجعة متزامنة عبر مجلدك الخاص على GitHub، فتظهر على الجوال والحاسوب.",bad:"مفتاح GitHub غير صالح أو انتهت مدته؛ اضغط «إعداد المزامنة» وألصق مفتاحًا جديدًا.",off:"التقدّم محفوظ على هذا الجهاز فقط. اضغط «إعداد المزامنة» لربطه بالجوال والحاسوب.",err:"تعذّرت المزامنة الآن، وسأعيد المحاولة؛ تقدّمك محفوظ على الجهاز."};
+function ghState(k,extra){const m={ok:"المراجعة متزامنة"+(isDrv()?" عبر Google Drive مع تطبيق Claude على الحاسوب.":" عبر مجلدك الخاص على GitHub، فتظهر على الجوال والحاسوب."),bad:"مفتاح GitHub غير صالح أو انتهت مدته؛ اضغط «إعداد المزامنة» وألصق مفتاحًا جديدًا.",off:"التقدّم محفوظ على هذا الجهاز فقط. اضغط «إعداد المزامنة» لربطه بالجوال والحاسوب.",err:"تعذّرت المزامنة الآن، وسأعيد المحاولة؛ تقدّمك محفوظ على الجهاز."};
  const el=$("sync");if(el)el.textContent=m[k]+(extra||"");const b=$("ghbar");if(b)b.hidden=k==="ok"}
-function ghStart(){if(!ghTok()){ghState("off");return}srRef=ghRef;bakRef=null;srReady=false;srStart()}
+function ghStart(){if(!ghTok()){ghState("off");return}srRef=isDrv()?drRef:ghRef;bakRef=null;srReady=false;srStart()}
 setTimeout(ghStart,0);
 $("ghOpen").onclick=()=>{const b=$("ghbox");b.hidden=!b.hidden};
 $("ghSave").onclick=async()=>{const v=$("ghTok").value.trim();if(!v){$("ghMsg").textContent="الصق المفتاح أولًا.";return}
  try{localStorage.setItem("tilawa-gh",v)}catch(e){$("ghMsg").textContent="تعذّر حفظ المفتاح على هذا الجهاز.";return}
- $("ghMsg").textContent="أجرّب الاتصال…";let r;try{r=await ghReq("GET")}catch(e){$("ghMsg").textContent="لا اتصال بالإنترنت أو أن GitHub محجوب (أضف api.github.com إلى المواقع المسموحة).";return}
+ $("ghMsg").textContent="أجرّب الاتصال…";let r;try{r=isDrv()?await drReq():await ghReq("GET");if(isDrv()){await drJson(r.clone())}}catch(e){if(isDrv()){try{localStorage.removeItem("tilawa-gh")}catch(_){}$("ghMsg").textContent=e&&e.status?"الرابط لا يعمل: تأكّد أنك نسخت رابط النشر كاملًا (ينتهي بـ ‎/exec) وأن «Who has access» هو «Anyone».":"لا اتصال، أو أن Google محجوب: أضف script.google.com و script.googleusercontent.com إلى المواقع المسموحة.";return}$("ghMsg").textContent="لا اتصال بالإنترنت أو أن GitHub محجوب (أضف api.github.com إلى المواقع المسموحة).";return}
  if(r.ok||r.status===404){$("ghMsg").textContent="تمّ: المزامنة تعمل على هذا الجهاز.";$("ghTok").value="";ghStart()}
  else{try{localStorage.removeItem("tilawa-gh")}catch(e){}$("ghMsg").textContent=r.status===401?"المفتاح غير صحيح، انسخه كاملًا مرة أخرى.":"المفتاح لا يصل إلى مجلد tilawa-data (رمز "+r.status+")."}};
 $("ghForget").onclick=()=>{try{localStorage.removeItem("tilawa-gh")}catch(e){}srRef=null;srReady=false;ghState("off");$("ghMsg").textContent="حُذف المفتاح من هذا الجهاز."};
