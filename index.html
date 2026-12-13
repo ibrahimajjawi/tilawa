@@ -245,8 +245,10 @@ function same(h,t){const shd=/\u0651[\u064B-\u0650\u0652]*$/.test(String(t).trim
  if(hz&&t.length>=3&&h.length===t.length&&h.replace(/[يو]/g,"ا")===t.replace(/[يو]/g,"ا"))return true;
  /* «وَرَأَى» / «وَرَأَيْتَ»: the waw before ra'a is often swallowed by the recognizer */
  if(hz&&t.startsWith("ورا")&&h===t.slice(1))return true;if(h===t)return true;
- /* the iPhone recognizer: ذ ظ ض ز sound alike to it (تُنذِرْهُمْ → «تنظرهم») */
- {const zz=x=>x.replace(/[ذظض]/g,"ز");if(t.length>=3&&zz(h)===zz(t))return true}
+ /* the iPhone recognizer: ذ ظ ض ز د sound alike to it (تُنذِرْهُمْ → «تنظرهم», «أندر») */
+ {const zz=x=>x.replace(/[ذظضزد]/g,"د");if(t.length>=3&&zz(h)===zz(t))return true}
+ /* it hears «وما» as «ولا» */
+ if((h==="ولا"&&t==="وما")||(h==="وما"&&t==="ولا"))return true;
  /* it drops the final م of «ـهم» (عَلَيْهِمْ → «عليه») and slips a ت in before an attached pronoun (فَزَادَهُمُ → «فزادتهم») */
  if(t.length>=5&&/هم$/.test(t)&&h===t.slice(0,-1))return true;
  if(t.length>=4&&/(هم|ها|كم)$/.test(t)&&h===t.slice(0,-2)+"ت"+t.slice(-2))return true;
