@@ -250,7 +250,7 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
 <p>يكتشف: الكلمة الخطأ، والكلمة المتروكة، والكلمة المبدلة بغيرها، وزيادة حرف أو نقصه في الكلمة غالبًا (مثل «الذين» بدل «والذين»).</p>
 <p>لا يكتشف: أخطاء الحركات والتجويد والمدود والغنن، لأن التعرّف على الكلام يكتب الحروف دون التشكيل. فهو لضبط الحفظ لا لضبط الأداء.</p>
 <p>الاستعاذة والبسملة في أول القراءة لا تُحسبان، وإعادة الكلمة التي قبلها لا تُعدّ خطأ. وإن عُدّت كلمة قرأتها صحيحة خطأً، فاضغط «إظهار ما يسمعه الجهاز» أسفل الصفحة، وانظر ما كُتب في مربع «سُمع».</p>
-<p>أوامر بالصوت بالعربية (وهي أنسب للجوال): «الآية التالية»، «ساعدني» أو «تلميح»، «صحيح»، «البداية». وبالإنجليزية: «repeat the verse» تقرأ عليك الآية التي أنت فيها من أولها لتعيدها، و«tell me the next verse» تقرأ عليك بقية الآية ثم تسمع إعادتك وتتحقّق منها. والآيات والتلميحات تُقرأ بصوت الشيخ ياسر الدوسري.</p></div>
+<p>أوامر بالصوت بالعربية (وهي أنسب للجوال): «الآية التالية»، «تلميح»، «صحيح»، «البداية». وبالإنجليزية: «repeat the verse» تقرأ عليك الآية التي أنت فيها من أولها لتعيدها، و«tell me the next verse» تقرأ عليك بقية الآية ثم تسمع إعادتك وتتحقّق منها. والآيات والتلميحات تُقرأ بصوت الشيخ ياسر الدوسري.</p></div>
 <details class="srs logx" id="logx"><summary><span class="t">سجل القراءة<small id="logMeta"></small></span><span class="chev">⌄</span></summary><div class="inner" id="logBody"></div></details>
 <div class="row" style="margin-top:14px"><button class="btn" id="infoBtn">ما الذي يكتشفه التسميع وما لا يكتشفه؟</button><button class="btn" id="heardBtn">إظهار ما يسمعه الجهاز</button><button class="btn" id="fgBtn"></button><button class="btn" id="asrBtn"></button></div>
 <div class="dbg" id="drawer" hidden><div class="drw" role="dialog" aria-modal="true"><div class="dhead"><b id="dTitle"></b><button class="btn" id="dClose" aria-label="إغلاق">✕</button></div><div id="dBody"><div class="pages" id="pages"></div><div id="dInfo"></div></div></div></div>
@@ -614,10 +614,15 @@ const BG=/(بيقنينق|بيغينينغ|بيجنينج|بيغنينغ|بقن�
 const RP=/(ريبيت|ريبت|ربيت|ريبيط|ريبيد|ربيد)/,CR=/(كوركت|كوريكت|كريكت|كوركط|كوريكط|كرِكت|كوريك ت|كور كت|كوريكد|كوركد)/;
 function isCmd(ar,raw){const r=String(raw).replace(/[ً-ٟ]/g,"");const tail=r.split(/\s+/).slice(-8).join(" ");
  /* Arabic commands: none of these words is in the Quran, and none is one letter away from a Quran word
-   (so a misheard verse can't trigger one): صحيح، البداية، ساعدني / تلميح، «الآية التالية» (both words) */
+   (so a misheard verse can't trigger one): صحيح، البداية، تلميح، «الآية التالية» (both words) */
  {const A=" "+split(tail).join(" ")+" ";if(/ صحيح /.test(A))return "ok";if(/ البدايه /.test(A))return "beg";
   /* the Quran model writes «البداية» as «البدية» / «البجية»: one letter from «البرية» (98:6–7), so only when that word is not coming up */
-  if(/ ال(بد|بج)يه /.test(A)&&!W.slice(Math.max(0,cur-2),cur+8).some(w=>tn(w.im||w.d||"")==="البريه"))return "beg";if(/ (ساعدني|تلميح) /.test(A))return "hint";if(/ الايه التالي(ه)? /.test(A))return "next"}
+  if(/ ال(بد|بج)يه /.test(A)&&!W.slice(Math.max(0,cur-2),cur+8).some(w=>tn(w.im||w.d||"")==="البريه"))return "beg";if(/ تلميح /.test(A))return "hint";if(/ الايه التالي(ه)? /.test(A))return "next";
+  /* as the Quran model writes them: «تلميح» → «سلميع» (exact spellings only: «سميع» is a Quran word); «الآية التالية» → «الآية» + a word close to «التالية»
+     (the only Quran pair starting «الآية» is «الآية الكبرى»); «صحيح» → «ص» said on its own (only 38:1 starts with ص: not then) */
+  if(/ [ستث]لمي[حعه] /.test(A))return "hint";
+  {const t=A.trim().split(" ");for(let i=0;i+1<t.length;i++)if(t[i]==="الايه"&&t[i+1]!=="الكبري"&&(lev(t[i+1],"التاليه")<=2||lev(t[i+1],"التالي")<=2))return "next";
+   if(split(r).length===1&&t.length===1&&t[0]==="ص"&&!(W[cur]&&tn(W[cur].im)==="ص"))return "ok"}}
  if(/\bcorrect\b/i.test(tail)||CR.test(tail))return "ok";
  if(/beginning|tell me the begin/i.test(tail)||BG.test(tail))return "beg";
  if(/\bhint\b/i.test(tail)||HN.test(tail))return "hint";
@@ -698,7 +703,7 @@ async function forgot(){if(cur>=N)return;const s=W[cur].s,a=W[cur].ay,parts=[];l
 function driveBtn(){$("drive").textContent=DRIVE?"وضع القيادة: مفعّل":"وضع القيادة";$("drive").className="btn"+(DRIVE?" pri":"")}
 $("drive").onclick=()=>{audioUnlock();DRIVE=!DRIVE;driveBtn();try{localStorage.setItem("tilawa-drive",DRIVE?"1":"")}catch(e){}
  $("msg").innerHTML=DRIVE?`<b>وضع القيادة</b>: ضع الجهاز في مكان آمن، واضغط «ابحث بالتلاوة»، ثم اقرأ. إن أخطأت سمعت تنبيهًا قصيرًا، وفي آخر الصفحة تُقرأ عليك النتيجة وتنتقل إلى الصفحة التالية وحدها.
-<div class="cmds">قل بصوتك:<br>«<b>البداية</b>» تظهر لك الكلمات الخمس التالية (بالأصفر)<br>«<b>ساعدني</b>» أو «<b>تلميح</b>» تظهر لك الكلمتان التاليتان (بالأحمر)<br>«<b>الآية التالية</b>» يقرأ عليك الشيخ بقية الآية، ثم تعيدها أنت<br>«<b>صحيح</b>» إذا عُلّمت كلمةٌ خطأً وأنت قرأتها صحيحة</div><small>اضغط في أي مكان لإغلاق هذه الرسالة.</small>`:"";
+<div class="cmds">قل بصوتك:<br>«<b>البداية</b>» تظهر لك الكلمات الخمس التالية (بالأصفر)<br>«<b>تلميح</b>» تظهر لك الكلمتان التاليتان (بالأحمر)<br>«<b>الآية التالية</b>» يقرأ عليك الشيخ بقية الآية، ثم تعيدها أنت<br>«<b>صحيح</b>» إذا عُلّمت كلمةٌ خطأً وأنت قرأتها صحيحة</div><small>اضغط في أي مكان لإغلاق هذه الرسالة.</small>`:"";
  if(DRIVE){say("تَمَّ تَفْعِيلُ وَضْعِ القِيادَةْ");setTimeout(()=>{if(!arVoice())$("msg").innerHTML+=`<br><span class="badc">لا يوجد صوت عربي في هذا الجهاز، فثبّت صوتًا عربيًّا من إعدادات النظام.</span>`},800)}};
 function btn(){findBtn()}
 (async()=>{try{if(window.claude&&window.claude.use){DICT=await window.claude.use("dictation");if(DICT){DICT.onPartial(({text})=>onPartial(text));DICT.onFinal(({text})=>onFinal(text));DICT.onState(({state})=>{running=state==="listening";if(running)micOn();else STARTING=false;btn()})}}}catch(e){DICT=null}})();
