@@ -179,6 +179,19 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
  .text .end{width:1em;height:1em;margin:0}
  .ln.full{justify-content:space-between}
  .bottom,.revbar,.sum,.srs,.key{margin-left:8px;margin-right:8px}
+ /* keep everything below the iPhone's clock and Dynamic Island, with a solid strip behind them so the page never shows through */
+ body{padding-top:env(safe-area-inset-top)}
+ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--paper);z-index:40}
+ #netbar{top:env(safe-area-inset-top)}
+ /* page header: sura · place in the juz · juz, clear and readable */
+ .phead{font-size:14px;opacity:1;align-items:center;padding:6px 6px 5px;margin:0 0 2px;border-bottom:1px solid var(--line)}
+ .phead span{padding:0 2px}
+ /* how far through the page you are: a thin line at the very top */
+ .bottom .prog{display:block;position:fixed;top:env(safe-area-inset-top);left:0;right:0;height:3px;border-radius:0;background:transparent;z-index:41;pointer-events:none}
+ .bottom .prog i{background:#c39a3a}
+ /* messages float just above the buttons, where you can see them while reciting; tap to close */
+ #msg{position:fixed;left:12px;right:12px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:25;margin:0;padding:9px 14px;border-radius:14px;
+  background:var(--ink);color:var(--paper);font-size:14px;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.18);text-align:center}
 }
 </style></head><body><div class="wrap">
 <div class="ctl">
@@ -381,7 +394,9 @@ function fit(){const t=$("text");if(!t)return;t.style.fontSize="";const ls=[...t
   const base=parseFloat(getComputedStyle(t).fontSize)||30;let k=av/mx*0.94;if(base*k>46)k=46/base;
   ls.forEach((l,j)=>{const lk=l.classList.contains("link")?Math.min(k,av/Math.max(1,ws[j])*0.94):k;l.style.fontSize=lk+"em";if(ws[j]*lk>=mx*k*0.8&&!t.classList.contains("short"))l.classList.add("full")});
   t.style.lineHeight="";if(matchMedia("(max-width:600px)").matches){const r=document.querySelector(".ctl .row"),top=t.getBoundingClientRect().top+scrollY,room=innerHeight-(r?r.offsetHeight:0)-top-(LINK?0:24)-4,lk=LINK?[...t.children].filter(e=>e.matches(".linkbar,.ln.link")).reduce((a,e)=>a+e.offsetHeight,0):0;
-   const h=t.offsetHeight-lk,lh=parseFloat(getComputedStyle(t).lineHeight)/base;if(h>room&&room>200){const nl=ls.length-(LINK?1:0),fixed=h-nl*lh*base*k;t.style.lineHeight=Math.max(1.35,(room-fixed)/(nl*base*k))}}
+   const h=t.offsetHeight-lk,lh=parseFloat(getComputedStyle(t).lineHeight)/base;if(h>room&&room>200){const nl=ls.length-(LINK?1:0),fixed=h-nl*lh*base*k,need=(room-fixed)/(nl*base*k);t.style.lineHeight=Math.max(1.35,need);
+    /* still too tall even with tight lines: make the letters a little smaller, so the whole page stays on one screen */
+    if(need<1.35){const k2=Math.max(k*0.8,(room-fixed)/(nl*base*1.35));ls.forEach(l=>{l.style.fontSize=(parseFloat(l.style.fontSize)*k2/k)+"em"})}}}
   return}
  /* phone: every line the same size (the smallest that fits the longest line), and full lines stretched edge to edge like a printed mushaf */
  if(matchMedia("(max-width:600px)").matches){let k=1;const r=[];for(const l of ls){l.style.fontSize="";l.classList.remove("full");const kids=[...l.children].map(c=>c.getBoundingClientRect()).filter(x=>x.width);const cw=kids.length?Math.max(...kids.map(x=>x.right))-Math.min(...kids.map(x=>x.left)):l.scrollWidth;const q=l.clientWidth/Math.max(1,cw);r.push(q);if(q<k)k=q}
@@ -980,6 +995,8 @@ function asrView(){$("asrBtn").textContent=QMODE==="q"?"التعرّف على ا
 $("asrBtn").onclick=()=>{if(running)stop();QMODE=QMODE==="q"?"a":"q";QFAIL=false;try{localStorage.setItem("tilawa-asr",QMODE)}catch(e){}asrView()};
 /* once the model has been downloaded, get it ready in the background so the first tap starts quickly */
 try{if(QON()&&localStorage.getItem("tilawa-qdl"))setTimeout(()=>QASR.load().catch(()=>{}),2500)}catch(e){}
+{const m=$("msg");let t=null;const arm=()=>{clearTimeout(t);if(m.textContent.trim()&&matchMedia("(max-width:600px)").matches)t=setTimeout(()=>{m.textContent=""},9000)};
+ new MutationObserver(arm).observe(m,{childList:true,characterData:true,subtree:true});m.addEventListener("click",()=>{clearTimeout(t);m.textContent=""})}
 function fgView(){$("fgBtn").textContent=FORGIVE?"التسامح مع أخطاء السماع: مُفعَّل":"التسامح مع أخطاء السماع: مُطفأ"}fgView();
 $("fgBtn").onclick=()=>{FORGIVE=!FORGIVE;try{localStorage.setItem("tilawa-forgive",FORGIVE?"1":"0")}catch(e){}fgView()};
 const MARKS=new Set(["unk","err","skip","miss","fix","hint","help"]);
