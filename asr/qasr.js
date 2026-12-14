@@ -101,7 +101,13 @@ async function loop(id,cb){SEG=N+Math.round(0.6*SR);/* skip the start beep */let
   await sleep(40)}}
 
 window.QASR={
- get dev(){return dev},get model(){return MODEL},
+ get dev(){return dev},get model(){return MODEL},get err(){return err},get checkMs(){return CHECKMS},get avg(){return PT.length?Math.round(PT.reduce((a,b)=>a+b,0)/PT.length):0},
+ get ready(){return !!asr},get live(){return !!live},load,
+ /* call straight from the tap */
+ start(cb){const id=++live;try{if(!ctx||ctx.state==="closed")ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}
+  (async()=>{try{if(!asr){cb.status&&cb.status("جارٍ تحميل نموذج القرآن…");await load((a,b)=>cb.status&&cb.status(`جارٍ تحميل نموذج القرآن (مرة واحدة فقط)… ${(a/1e6).toFixed(0)} / ${(b/1e6).toFixed(0)} م.ب`))}
+    if(live!==id)return;await mic();if(live!==id){stopMic();return}cb.started&&cb.started();await loop(id,cb)}
+   catch(e){if(live===id){live=0;stopMic();cb.fail&&cb.fail(String(e&&e.message||e))}}})()},
  stop(){live=0;stopMic()},
  /* forget everything heard so far (the app's own voice: announcements, the sheikh); a pass already running is thrown away */
  skip(){SEG=N;GEN++}
