@@ -615,7 +615,9 @@ const RP=/(ريبيت|ريبت|ربيت|ريبيط|ريبيد|ربيد)/,CR=/(ك
 function isCmd(ar,raw){const r=String(raw).replace(/[ً-ٟ]/g,"");const tail=r.split(/\s+/).slice(-8).join(" ");
  /* Arabic commands: none of these words is in the Quran, and none is one letter away from a Quran word
    (so a misheard verse can't trigger one): صحيح، البداية، ساعدني / تلميح، «الآية التالية» (both words) */
- {const A=" "+split(tail).join(" ")+" ";if(/ صحيح /.test(A))return "ok";if(/ البدايه /.test(A))return "beg";if(/ (ساعدني|تلميح) /.test(A))return "hint";if(/ الايه التالي(ه)? /.test(A))return "next"}
+ {const A=" "+split(tail).join(" ")+" ";if(/ صحيح /.test(A))return "ok";if(/ البدايه /.test(A))return "beg";
+  /* the Quran model writes «البداية» as «البدية» / «البجية»: one letter from «البرية» (98:6–7), so only when that word is not coming up */
+  if(/ ال(بد|بج)يه /.test(A)&&!W.slice(Math.max(0,cur-2),cur+8).some(w=>tn(w.im||w.d||"")==="البريه"))return "beg";if(/ (ساعدني|تلميح) /.test(A))return "hint";if(/ الايه التالي(ه)? /.test(A))return "next"}
  if(/\bcorrect\b/i.test(tail)||CR.test(tail))return "ok";
  if(/beginning|tell me the begin/i.test(tail)||BG.test(tail))return "beg";
  if(/\bhint\b/i.test(tail)||HN.test(tail))return "hint";

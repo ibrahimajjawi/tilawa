@@ -45,14 +45,17 @@ function quietLevel(){const v=rms.map(x=>x[1]).sort((a,b)=>a-b);return Math.max(
 /* the latest pause (≥0.45 s of quiet) at least 2 s into the phrase: [start, end] */
 function lastPause(seg,end){if(rms.length<10)return null;const th=quietLevel();let best=null,run_=null;
  for(const[n,r]of rms){if(n<=seg+2*SR||n>end)continue;if(r<th){if(!run_)run_=[n,n];run_[1]=n}else{if(run_&&run_[1]-run_[0]>=0.45*SR)best=run_;run_=null}}return best}
+/* how much real speech (well above the quiet level) is in [a, b), in seconds: the model invents Quran words for silence or a beep («والمؤمنين») */
+function voiced(a,b){const th=Math.max(0.01,quietLevel()*3);let v=0,prev=null;for(const[n,r]of rms){if(prev!==null&&n>a&&n<=b&&r>th)v+=n-prev;prev=n}return v/SR}
 function tailQuiet(end){const th=quietLevel();let q=0;for(let k=rms.length-1;k>=0&&rms[k][0]>end-SR;k--){if(rms[k][1]<th)q=end-rms[k][0];else break}return q/SR}
 const words=t=>t.trim().split(/\s+/).filter(Boolean);
 let SEG=0;
-async function loop(id,cb){SEG=0;let last="",idx=0;
+async function loop(id,cb){SEG=N+Math.round(0.6*SR);/* skip the start beep */let last="",idx=0;
  while(live===id){const end=N,len=(end-SEG)/SR;if(len<1){await sleep(120);continue}
+  if(voiced(SEG,end)<0.3){/* nothing said yet: don't ask the model, and let long silence go */if(len>6)SEG=end-2*SR;await sleep(150);continue}
   const pz=lastPause(SEG,end);
   if(pz||len>=14){let cut;if(pz)cut=Math.round((pz[0]+pz[1])/2);else{/* no pause for 14 s: cut at the quietest moment of the last 3 s */let qr=1e9;cut=end;for(const[n,r]of rms)if(n>end-3*SR&&n<=end&&r<qr){qr=r;cut=n}}
-   const txt=(await run(BUF.slice(SEG,cut))).trim();if(live!==id)return;SEG=cut;last="";if(txt)cb.final(txt,idx++);await sleep(20);continue}
+   const sp=voiced(SEG,cut)>=0.3,txt=sp?(await run(BUF.slice(SEG,cut))).trim():"";if(live!==id)return;SEG=cut;last="";if(txt)cb.final(txt,idx++);await sleep(20);continue}
   /* a phrase still being recited: pass on its words, holding back the last one unless you have gone quiet (it may be cut in half) */
   const txt=(await run(BUF.slice(SEG,end))).trim();if(live!==id)return;
   let w=words(txt);if(tailQuiet(end)<0.25)w=w.slice(0,-1);const out=w.join(" ");if(out&&out!==last){last=out;cb.partial(out,idx)}
