@@ -256,7 +256,7 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
 <div class="dbg" id="drawer" hidden><div class="drw" role="dialog" aria-modal="true"><div class="dhead"><b id="dTitle"></b><button class="btn" id="dClose" aria-label="إغلاق">✕</button></div><div id="dBody"><div class="pages" id="pages"></div><div id="dInfo"></div></div></div></div>
 </div>
 
-<script src="asr/qasr.js?v=5"></script>
+<script src="asr/qasr.js?v=6"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -734,12 +734,12 @@ setTimeout(netUI,500);
 function qSkip(){if(window.QASR&&QASR.live){QASR.skip();consumed=0;ignLen=0}}
 function qEv(t,i,fin){const r=[];r[i]={0:{transcript:t},isFinal:fin};return{resultIndex:i,results:r}}
 function qStart(){STARTING=true;running=true;btn();
- QASR.start({partial:(t,i)=>{if(!running)return;rawLog(qEv(t,i,false));onPartial(t)},final:(t,i)=>{if(!running)return;rawLog(qEv(t,i,true));onFinal(t)},
-  started:()=>{rawMark("S");rawMark("Q:"+QASR.dev);micOn();setTimeout(announce,250);try{localStorage.setItem("tilawa-qdl","1")}catch(e){};$("msg").textContent=""},
+ QASR.start({partial:(t,i)=>{if(!running)return;rawLog(qEv(t,i,false));onPartial(t)},final:(t,i)=>{if(!running)return;rawLog(qEv(t,i,true));if(i%8===7)rawMark("QT:"+QASR.avg+"ms");onFinal(t)},
+  started:()=>{rawMark("S");rawMark("Q:"+QASR.dev+" check "+QASR.checkMs+"ms"+(QASR.err?" ("+QASR.err+")":""));micOn();setTimeout(announce,250);try{localStorage.setItem("tilawa-qdl","1")}catch(e){};$("msg").textContent=""},
   status:m=>{$("msg").textContent=m},
   fail:e=>{QFAIL=true;running=false;STARTING=false;btn();$("msg").textContent=/not.?allowed|permission/i.test(e)?"لم تسمح باستعمال الميكروفون.":"تعذّر تشغيل نموذج القرآن ("+e+")، فرجعتُ إلى إملاء آبل لهذه الجلسة؛ اضغط «ابحث بالتلاوة» مرة أخرى."}});
  }
-function stop(){running=false;STARTING=false;btn();wake(false);if(window.QASR&&QASR.live)QASR.stop();if(DICT){DICT.stop().catch(()=>{});return}try{rec&&rec.stop()}catch(_){}}
+function stop(){running=false;STARTING=false;btn();wake(false);if(window.QASR&&QASR.live){rawMark("QT:"+QASR.avg+"ms");QASR.stop()}if(DICT){DICT.stop().catch(()=>{});return}try{rec&&rec.stop()}catch(_){}}
 function load(){try{return JSON.parse(localStorage.getItem("tilawa-p"+PG)||"{}")}catch(e){return{}}}
 
 /* ===== spaced repetition (FSRS, the scheduler modern Anki uses) ===== */
