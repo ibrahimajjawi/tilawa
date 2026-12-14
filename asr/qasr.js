@@ -40,7 +40,7 @@ function load(prog){if(asr)return Promise.resolve();if(loading)return loading;
      gpu1 = audio half on the graphics chip, text half on the processor. 8-bit on the graphics chip gives junk on iPhone. */
   const CFG={gpu2:{dtype:{encoder_model:"fp32",decoder_model_merged:"q4"},device:"webgpu"},
              gpu1:{dtype:{encoder_model:"fp32",decoder_model_merged:"q8"},device:{encoder_model:"webgpu",decoder_model_merged:"wasm"}}};
-  let pref="";try{pref=localStorage.getItem("qasr-cfg-"+MODEL)||""}catch(e){}
+  let pref="";try{pref=localStorage.getItem("qasr-cfg-"+MODEL)||"";if(!localStorage.getItem("qasr-unpin1")){localStorage.removeItem("qasr-cfg-tiny");localStorage.removeItem("qasr-cfg-base");localStorage.setItem("qasr-unpin1","1");pref=""}}catch(e){}
   /* gpu2 crashed Safari on his iPhone (Dec 14: "A problem repeatedly occurred") — too much memory with both halves on the graphics chip. Not used; its downloaded file is deleted. */
   try{const c=await caches.open("transformers-cache");for(const r of await c.keys())if(/decoder_model_merged_q4\.onnx/.test(r.url))await c.delete(r)}catch(e){}
   if(pref==="gpu2")pref="";
@@ -48,11 +48,11 @@ function load(prog){if(asr)return Promise.resolve();if(loading)return loading;
   for(const k of order){try{asr=await timed(pipeline("automatic-speech-recognition",MODEL,{...CFG[k],progress_callback:cb}),240000);
       /* right words on a known verse, twice; the second time also says how fast it is */
       const ck=(async()=>{if(!await selfCheck())return false;const t=performance.now();const ok=await selfCheck();return ok?performance.now()-t:false})();let res;
-      try{res=await timed(ck,60000)}catch(e){res=false;await ck.catch(()=>{});err="بطيء"}
+      try{res=await timed(ck,120000)}catch(e){res=false;await ck.catch(()=>{});err="بطيء"}
       if(res&&(k!=="gpu2"||res<1300)){dev="WebGPU";CHECKMS=Math.round(res);try{localStorage.setItem("qasr-cfg-"+MODEL,k)}catch(e){}break}
       try{await asr.dispose()}catch(e){}asr=null;err=err||(res?"أبطأ ("+Math.round(res)+" ms)":"نتيجة خاطئة")+" في "+k}
     catch(e){asr=null;err=String(e&&e.message||e).slice(0,80)}}
-  if(!asr){asr=await pipeline("automatic-speech-recognition",MODEL,{dtype:{encoder_model:"q8",decoder_model_merged:"q8"},device:"wasm",progress_callback:cb});dev="WASM";if(ad)try{localStorage.setItem("qasr-cfg-"+MODEL,"wasm")}catch(e){}}
+  if(!asr){asr=await pipeline("automatic-speech-recognition",MODEL,{dtype:{encoder_model:"q8",decoder_model_merged:"q8"},device:"wasm",progress_callback:cb});dev="WASM";/* remember the slow engine only if the graphics chip gave wrong words, never because it was slow once (first start compiles, or memory is still being freed) */if(ad&&!/بطيء|وقت/.test(err))try{localStorage.setItem("qasr-cfg-"+MODEL,"wasm")}catch(e){}}
  })();
  loading.catch(()=>{loading=null});return loading}
 
@@ -102,7 +102,7 @@ async function loop(id,cb){SEG=N+Math.round(0.6*SR);/* skip the start beep */let
 window.QASR={
  get dev(){return dev},get model(){return MODEL},
  /* switch between "base" and "tiny": the loaded model is let go (only one in memory at a time) and the new one loads on the next start */
- async setModel(m){m=m==="tiny"?"tiny":"base";if(m===MODEL)return;try{localStorage.setItem("tilawa-qsize",m)}catch(e){}MODEL=m;live=0;stopMic();const old=asr;asr=null;loading=null;dev="";err="";try{old&&await old.dispose()}catch(e){}},get err(){return err},get checkMs(){return CHECKMS},get avg(){return PT.length?Math.round(PT.reduce((a,b)=>a+b,0)/PT.length):0},get ready(){return !!asr},get live(){return !!live},load,
+ async setModel(m){m=m==="tiny"?"tiny":"base";if(m===MODEL)return;try{localStorage.setItem("tilawa-qsize",m)}catch(e){}MODEL=m;live=0;stopMic();const old=asr;asr=null;loading=null;dev="";err="";CHECKMS=0;PT=[];try{old&&await old.dispose()}catch(e){}},get err(){return err},get checkMs(){return CHECKMS},get avg(){return PT.length?Math.round(PT.reduce((a,b)=>a+b,0)/PT.length):0},get ready(){return !!asr},get live(){return !!live},load,
  /* call straight from the tap */
  start(cb){const id=++live;try{if(!ctx||ctx.state==="closed")ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}
   (async()=>{try{if(!asr){cb.status&&cb.status("جارٍ تحميل نموذج القرآن…");await load((a,b)=>cb.status&&cb.status(`جارٍ تحميل نموذج القرآن (مرة واحدة فقط)… ${(a/1e6).toFixed(0)} / ${(b/1e6).toFixed(0)} م.ب`))}
