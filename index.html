@@ -164,12 +164,15 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
  .ctl .row .btn.find{grid-column:1/-1;order:-1;min-height:52px;font-size:18px;border-radius:26px}
  .ctl .row .seg{display:flex}
  .ctl .row .seg button{flex:1;min-height:40px;padding:2px 4px;font-size:13px}
- .page{margin:4px 4px 0;padding:3px;background:var(--paper);outline:none;border:1px solid var(--mgold);border-radius:6px;box-shadow:none}
+ .page{margin:0;padding:0;background:var(--paper);outline:none;border:0;border-radius:0;box-shadow:none}
  .page::before,.page::after,.sheet::before,.sheet::after{display:none}
- .sheet{padding:8px 6px 8px}
- .phead{font-size:13px;margin-bottom:4px}
- .text{font-size:20px;line-height:1.9}
- .ln{font-size:1em;column-gap:.22em}
+ .sheet{padding:4px 5px 8px;box-shadow:none;border:0}
+ .phead{font-size:12px;margin-bottom:0;opacity:.8}
+ .phead span{border:0;padding:0 4px}
+ #pjp{display:none}
+ .text{font-size:22px;line-height:1.85}
+ .ln{font-size:1em;column-gap:.1em}
+ .text .end{width:1em;height:1em;margin:0}
  .ln.full{justify-content:space-between}
  .bottom,.revbar,.sum,.srs,.key{margin-left:8px;margin-right:8px}
 }
@@ -355,7 +358,7 @@ const HEAD=line=>{const x=line[0];return x&&x.e==null&&x.ay===1&&(x.i===0||W[x.i
 function fit(){const t=$("text");if(!t)return;t.style.fontSize="";const ls=[...t.querySelectorAll(".ln")];
  /* phone: every line the same size (the smallest that fits the longest line), and full lines stretched edge to edge like a printed mushaf */
  if(matchMedia("(max-width:600px)").matches){let k=1;const r=[];for(const l of ls){l.style.fontSize="";l.classList.remove("full");const kids=[...l.children].map(c=>c.getBoundingClientRect()).filter(x=>x.width);const cw=kids.length?Math.max(...kids.map(x=>x.right))-Math.min(...kids.map(x=>x.left)):l.scrollWidth;const q=l.clientWidth/Math.max(1,cw);r.push(q);if(q<k)k=q}
-  k=Math.min(1,k*0.97);ls.forEach((l,j)=>{l.style.fontSize=k+"em";if(r[j]<k/0.97*1.25)l.classList.add("full")});return}
+  k=Math.min(1,k*0.97);ls.forEach((l,j)=>{l.style.fontSize=k+"em";if(r[j]<k/0.97/0.6)l.classList.add("full")});return}
  /* shrink only the lines that are too long for the screen, so the rest of the page keeps its size */
  for(const l of ls){l.style.fontSize="";if(l.scrollWidth>l.clientWidth+1)l.style.fontSize=(l.clientWidth/l.scrollWidth*0.97)+"em"}}
 /* measure the lines again once the Quran font has arrived (it changes every line's width) */
@@ -939,7 +942,7 @@ $("text").addEventListener("click",ev=>{const e=ev.target.closest(".w");if(!e)re
   while(cur<=i&&cur<N){st[cur].tries=0;st[cur].heard="";advance("ok")}$("heard").textContent="…";return}
  /* a dotted, yellow or red word: tap to make it yellow or red yourself */if(!st[i]||!(MARKS.has(st[i].s)||st[i].fg))return;ev.stopPropagation();fgClose();if(st[i].o0==null)st[i].o0=st[i].s;
  const b=document.createElement("div");b.id="fgPop";
- b.innerHTML=`<button data-s="fix" style="background:var(--fix)">أصفر</button><button data-s="err" style="background:var(--bad)">أحمر</button>${st[i].fg?`<button data-s="${st[i].o0}" style="background:var(--muted)">كما كان</button>`:""}`;
+ b.innerHTML=`<button data-s="fix" style="background:var(--fix)">أصفر</button><button data-s="err" style="background:var(--bad)">أحمر</button><button data-s="ok" style="background:var(--paper);color:var(--ink);border:1px solid var(--line)">بلا لون</button>${st[i].fg?`<button data-s="${st[i].o0}" style="background:var(--muted)">كما كان</button>`:""}`;
  document.body.appendChild(b);const r=e.getBoundingClientRect();b.style.top=Math.max(4,r.top-b.offsetHeight-6)+"px";b.style.left=Math.max(4,Math.min(innerWidth-b.offsetWidth-4,r.left+r.width/2-b.offsetWidth/2))+"px";
  b.onclick=x=>{x.stopPropagation();const k=x.target.dataset.s;if(!k)return;st[i].s=k;st[i].fg=k!==st[i].o0;if(k==="err"&&st[i].o0!=="err")note("err",i);const el=$("w"+i);if(el)el.className=`w ${k}${st[i].fg?" fgd":""}${i===cur?" cur":""}`;fgClose()}});
 document.addEventListener("click",e=>{if(!e.target.closest("#fgPop"))fgClose()},true);document.addEventListener("scroll",fgClose,true);
