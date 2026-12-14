@@ -150,6 +150,29 @@ details{margin-top:14px;font-size:14px;color:var(--muted);background:var(--paper
 summary{cursor:pointer;color:var(--frame);font-weight:600}
 @media (prefers-reduced-motion:reduce){.w.wrong,.btn.rec,.hide .w:not(.pend),.hide .w.pend.cur{animation:none}}
 @media (max-width:600px){.btn{padding:6px 11px;font-size:14px}}
+
+/* phone layout (like Tarteel): slim page bar on top, the mushaf page across the whole screen, the buttons in a bar at the bottom */
+@media (max-width:600px){
+ .wrap{padding:0 0 150px}
+ .ctl{padding:6px 8px 4px;border-bottom:1px solid var(--line)}
+ .where{margin-bottom:0}
+ .where .btn{min-height:38px;padding:2px 10px;font-size:14px}
+ .where .btn.pick{flex:1;font-size:14px}
+ .ctl .row{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--paper);border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(0,0,0,.08);
+  padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+ .ctl .row .btn{min-height:40px;padding:2px 4px;font-size:13px;border-radius:12px}
+ .ctl .row .btn.find{grid-column:1/-1;order:-1;min-height:52px;font-size:18px;border-radius:26px}
+ .ctl .row .seg{display:flex}
+ .ctl .row .seg button{flex:1;min-height:40px;padding:2px 4px;font-size:13px}
+ .page{margin:4px 4px 0;padding:3px;background:var(--paper);outline:none;border:1px solid var(--mgold);border-radius:6px;box-shadow:none}
+ .page::before,.page::after,.sheet::before,.sheet::after{display:none}
+ .sheet{padding:8px 6px 8px}
+ .phead{font-size:13px;margin-bottom:4px}
+ .text{font-size:20px;line-height:1.9}
+ .ln{font-size:1em;column-gap:.22em}
+ .ln.full{justify-content:space-between}
+ .bottom,.revbar,.sum,.srs,.key{margin-left:8px;margin-right:8px}
+}
 </style></head><body><div class="wrap">
 <div class="ctl">
  <div class="where"><button class="btn nav" id="prevp" aria-label="الصفحة السابقة">→</button><button class="btn pick" id="pickBtn"><span id="sub"></span> <span class="caret">▾</span></button><button class="btn nav" id="nextp2" aria-label="الصفحة التالية">←</button></div>
@@ -158,7 +181,7 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
   <button class="btn" id="today">مراجعة اليوم</button>
   <button class="btn" id="show">أظهر الكلمة</button>
   <button class="btn" id="drive">وضع القيادة</button>
-  <span class="seg" role="group" aria-label="طريقة العرض"><button id="mHide" class="on">حفظ (مخفي)</button><button id="mShow">قراءة (ظاهر)</button></span>
+  <span class="seg" role="group" aria-label="طريقة العرض"><button id="mHide" class="on">مخفي</button><button id="mShow">ظاهر</button></span>
  </div>
  <textarea id="kb" dir="rtl" rows="2" placeholder="اضغط هنا، ثم زر الميكروفون 🎤 في لوحة المفاتيح، واقرأ"></textarea>
 </div>
@@ -329,9 +352,12 @@ const IGN=new Set(split("اعوذ بالله من الشيطان الرجيم ب
 let st=[],cur=0,consumed=0,running=false,DICT=null,rec=null,KB=false,kbT=null;
 let START=0;function reset(){const fr=FROM(PG);st=W.map(w=>({s:w.s<fr?"pre":"pend",tries:0}));START=Math.max(0,st.findIndex(x=>x.s==="pend"));cur=START;consumed=0;$("kb").value="";cmdLen=0;rp=null;lastTok="";wrongAt=-1;$("heard").textContent="…";draw()}
 const HEAD=line=>{const x=line[0];return x&&x.e==null&&x.ay===1&&(x.i===0||W[x.i-1].s!==x.s)?`<div class="sura">${esc(SN[x.s-1])}</div>${x.s!==1&&x.s!==9?`<div class="basm">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</div>`:""}`:""};
-function fit(){const t=$("text");if(!t)return;t.style.fontSize="";
+function fit(){const t=$("text");if(!t)return;t.style.fontSize="";const ls=[...t.querySelectorAll(".ln")];
+ /* phone: every line the same size (the smallest that fits the longest line), and full lines stretched edge to edge like a printed mushaf */
+ if(matchMedia("(max-width:600px)").matches){let k=1;const r=[];for(const l of ls){l.style.fontSize="";l.classList.remove("full");const kids=[...l.children].map(c=>c.getBoundingClientRect()).filter(x=>x.width);const cw=kids.length?Math.max(...kids.map(x=>x.right))-Math.min(...kids.map(x=>x.left)):l.scrollWidth;const q=l.clientWidth/Math.max(1,cw);r.push(q);if(q<k)k=q}
+  k=Math.min(1,k*0.97);ls.forEach((l,j)=>{l.style.fontSize=k+"em";if(r[j]<k/0.97*1.25)l.classList.add("full")});return}
  /* shrink only the lines that are too long for the screen, so the rest of the page keeps its size */
- for(const l of t.querySelectorAll(".ln")){l.style.fontSize="";if(l.scrollWidth>l.clientWidth+1)l.style.fontSize=(l.clientWidth/l.scrollWidth*0.97)+"em"}}
+ for(const l of ls){l.style.fontSize="";if(l.scrollWidth>l.clientWidth+1)l.style.fontSize=(l.clientWidth/l.scrollWidth*0.97)+"em"}}
 /* measure the lines again once the Quran font has arrived (it changes every line's width) */
 if(document.fonts){document.fonts.ready.then(()=>fit());if(document.fonts.addEventListener)document.fonts.addEventListener("loadingdone",()=>fit())}
 let fitT;const fitRO=window.ResizeObserver?new ResizeObserver(()=>{clearTimeout(fitT);fitT=setTimeout(fit,80)}):{observe(){}};
