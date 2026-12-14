@@ -256,7 +256,7 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
 <div class="dbg" id="drawer" hidden><div class="drw" role="dialog" aria-modal="true"><div class="dhead"><b id="dTitle"></b><button class="btn" id="dClose" aria-label="إغلاق">✕</button></div><div id="dBody"><div class="pages" id="pages"></div><div id="dInfo"></div></div></div></div>
 </div>
 
-<script src="asr/qasr.js"></script>
+<script src="asr/qasr.js?v=3"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -605,7 +605,7 @@ function arVoice(){try{return speechSynthesis.getVoices().find(x=>/^ar/i.test(x.
 try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
 function say(text){return new Promise(res=>{try{if(!window.speechSynthesis)return res();ignore=true;ignLen=0;const ss=window.speechSynthesis;const busy=ss.speaking||ss.pending;if(busy)ss.cancel();try{ss.resume()}catch(_){}
  const u=new SpeechSynthesisUtterance(text);u.lang="ar-SA";const v=arVoice();if(v)u.voice=v;u.rate=.85;
- let fin=false;const end=()=>{if(fin)return;fin=true;setTimeout(()=>{ignore=false;consumed=Math.max(consumed,ignLen);res()},700)};u.onend=end;u.onerror=end;setTimeout(end,2500+text.length*130);setTimeout(()=>{try{ss.speak(u)}catch(_){end()}},busy?150:0)}catch(e){ignore=false;res()}})}
+ let fin=false;const end=()=>{if(fin)return;fin=true;setTimeout(()=>{ignore=false;consumed=Math.max(consumed,ignLen);qSkip();res()},700)};u.onend=end;u.onerror=end;setTimeout(end,2500+text.length*130);setTimeout(()=>{try{ss.speak(u)}catch(_){end()}},busy?150:0)}catch(e){ignore=false;res()}})}
 /* the command is English only ("tell me the next verse"), because Arabic phrases like «لا أذكر» can be part of a verse.
    An Arabic recognizer writes English in Arabic letters, so the transliterations are matched too. */
 const NX=/(نكست|نيكست|نكسط|نيكسط|نكس ت|نيكس ت)/,VR=/(فيرس|فرس|فيرز|فرز|فيرث|فرث|ورس|فورس|ڤيرس|ڤرس|فيرسي|فيرسز)/,TM=/(تل|تيل|طل) ?(مي|مى|ما)/;
@@ -652,7 +652,7 @@ async function recite(segs,text){try{audioUnlock();if(!AIDX)AIDX=await (await fe
    await new Promise(res=>{const src=ac.createBufferSource(),g=ac.createGain(),t=ac.currentTime;src.buffer=buf;src.connect(g);g.connect(ac.destination);
     g.gain.setValueAtTime(1,t+Math.max(0,dur-.04));g.gain.linearRampToValueAtTime(0,t+dur);/* fade the last moment so a cut between words doesn't click */
     ASRC=src;let fin=false;const end=()=>{if(fin)return;fin=true;if(ASRC===src)ASRC=null;res()};src.onended=end;setTimeout(end,(dur+3)*1000);src.start(0,off,dur)})}
-  await new Promise(r=>setTimeout(r,700));ignore=false;consumed=Math.max(consumed,ignLen)}
+  await new Promise(r=>setTimeout(r,700));ignore=false;consumed=Math.max(consumed,ignLen);qSkip()}
  catch(err){ignore=false;return say(text)}}
 /* the words W[i0..i1) as pieces of verses, for recite() */
 function segsOf(i0,i1){const out=[];for(let i=i0;i<i1&&i<N;i++){const w=W[i],L=out[out.length-1];if(L&&L.s===w.s&&L.a===w.ay&&L.lk===!!w.link&&L.to===w.wp)L.to++;else out.push({s:w.s,a:w.ay,lk:!!w.link,from:w.wp,to:w.wp+1})}return out}
@@ -728,13 +728,15 @@ window.addEventListener("online",()=>{netUI();let dirty=0;try{dirty=+localStorag
  if(NETWANT&&!running){NETWANT=false;$("msg").textContent="عاد الاتصال، أكمل من حيث توقفت.";start()}});
 setTimeout(netUI,500);
 /* the Quran-trained model: same flow as Apple's dictation (a phrase grows, then is final once you pause) */
+/* the Quran model hears the app's own voice too: after it speaks, drop that audio and start a fresh phrase */
+function qSkip(){if(window.QASR&&QASR.live){QASR.skip();consumed=0;ignLen=0}}
 function qEv(t,i,fin){const r=[];r[i]={0:{transcript:t},isFinal:fin};return{resultIndex:i,results:r}}
 function qStart(){STARTING=true;running=true;btn();
  QASR.start({partial:(t,i)=>{if(!running)return;rawLog(qEv(t,i,false));onPartial(t)},final:(t,i)=>{if(!running)return;rawLog(qEv(t,i,true));onFinal(t)},
-  started:()=>{rawMark("S");rawMark("Q:"+QASR.dev);micOn();try{localStorage.setItem("tilawa-qdl","1")}catch(e){};$("msg").textContent=""},
+  started:()=>{rawMark("S");rawMark("Q:"+QASR.dev);micOn();setTimeout(announce,250);try{localStorage.setItem("tilawa-qdl","1")}catch(e){};$("msg").textContent=""},
   status:m=>{$("msg").textContent=m},
   fail:e=>{QFAIL=true;running=false;STARTING=false;btn();$("msg").textContent=/not.?allowed|permission/i.test(e)?"لم تسمح باستعمال الميكروفون.":"تعذّر تشغيل نموذج القرآن ("+e+")، فرجعتُ إلى إملاء آبل لهذه الجلسة؛ اضغط «ابحث بالتلاوة» مرة أخرى."}});
- setTimeout(announce,300)}
+ }
 function stop(){running=false;STARTING=false;btn();wake(false);if(window.QASR&&QASR.live)QASR.stop();if(DICT){DICT.stop().catch(()=>{});return}try{rec&&rec.stop()}catch(_){}}
 function load(){try{return JSON.parse(localStorage.getItem("tilawa-p"+PG)||"{}")}catch(e){return{}}}
 

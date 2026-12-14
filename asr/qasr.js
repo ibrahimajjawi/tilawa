@@ -49,16 +49,16 @@ function lastPause(seg,end){if(rms.length<10)return null;const th=quietLevel();l
 function voiced(a,b){const th=Math.max(0.01,quietLevel()*3);let v=0,prev=null;for(const[n,r]of rms){if(prev!==null&&n>a&&n<=b&&r>th)v+=n-prev;prev=n}return v/SR}
 function tailQuiet(end){const th=quietLevel();let q=0;for(let k=rms.length-1;k>=0&&rms[k][0]>end-SR;k--){if(rms[k][1]<th)q=end-rms[k][0];else break}return q/SR}
 const words=t=>t.trim().split(/\s+/).filter(Boolean);
-let SEG=0;
-async function loop(id,cb){SEG=N+Math.round(0.6*SR);/* skip the start beep */let last="",idx=0;
+let SEG=0,GEN=0;
+async function loop(id,cb){SEG=N+Math.round(0.6*SR);/* skip the start beep */let last="",idx=0;const MAXSEG=8;
  while(live===id){const end=N,len=(end-SEG)/SR;if(len<1){await sleep(120);continue}
   if(voiced(SEG,end)<0.3){/* nothing said yet: don't ask the model, and let long silence go */if(len>6)SEG=end-2*SR;await sleep(150);continue}
   const pz=lastPause(SEG,end);
-  if(pz||len>=14){let cut;if(pz)cut=Math.round((pz[0]+pz[1])/2);else{/* no pause for 14 s: cut at the quietest moment of the last 3 s */let qr=1e9;cut=end;for(const[n,r]of rms)if(n>end-3*SR&&n<=end&&r<qr){qr=r;cut=n}}
-   const sp=voiced(SEG,cut)>=0.3,txt=sp?(await run(BUF.slice(SEG,cut))).trim():"";if(live!==id)return;SEG=cut;last="";if(txt)cb.final(txt,idx++);await sleep(20);continue}
-  /* a phrase still being recited: pass on its words, holding back the last one unless you have gone quiet (it may be cut in half) */
-  const txt=(await run(BUF.slice(SEG,end))).trim();if(live!==id)return;
-  let w=words(txt);if(tailQuiet(end)<0.25)w=w.slice(0,-1);const out=w.join(" ");if(out&&out!==last){last=out;cb.partial(out,idx)}
+  if(pz||len>=MAXSEG){let cut;if(pz)cut=Math.round((pz[0]+pz[1])/2);else{/* no pause for 8 s: cut at the quietest moment of the last 3 s (shorter stretches = faster passes) */let qr=1e9;cut=end;for(const[n,r]of rms)if(n>end-3*SR&&n<=end&&r<qr){qr=r;cut=n}}
+   const g=GEN,sp=voiced(SEG,cut)>=0.3,txt=sp?(await run(BUF.slice(SEG,cut))).trim():"";if(live!==id)return;if(g!==GEN)continue;SEG=cut;last="";if(txt)cb.final(txt,idx++);await sleep(20);continue}
+  /* a phrase still being recited: pass on all its words (the app itself waits on the last one, which may be cut in half) */
+  const g=GEN,txt=(await run(BUF.slice(SEG,end))).trim();if(live!==id)return;if(g!==GEN)continue;
+  const out=words(txt).join(" ");if(out&&out!==last){last=out;cb.partial(out,idx)}
   await sleep(40)}}
 
 window.QASR={
@@ -68,6 +68,8 @@ window.QASR={
   (async()=>{try{if(!asr){cb.status&&cb.status("جارٍ تحميل نموذج القرآن…");await load((a,b)=>cb.status&&cb.status(`جارٍ تحميل نموذج القرآن (مرة واحدة فقط)… ${(a/1e6).toFixed(0)} / ${(b/1e6).toFixed(0)} م.ب`))}
     if(live!==id)return;await mic();if(live!==id){stopMic();return}cb.started&&cb.started();await loop(id,cb)}
    catch(e){if(live===id){live=0;stopMic();cb.fail&&cb.fail(String(e&&e.message||e))}}})()},
- stop(){live=0;stopMic()}
+ stop(){live=0;stopMic()},
+ /* forget everything heard so far (the app's own voice: announcements, the sheikh); a pass already running is thrown away */
+ skip(){SEG=N;GEN++}
 };
 })();
