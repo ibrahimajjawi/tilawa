@@ -42,23 +42,31 @@ async function mic(){stream=await navigator.mediaDevices.getUserMedia({audio:{ec
  src.connect(proc);proc.connect(ctx.destination)}
 /* quiet = under 8% of the loud level of this recording */
 function quietLevel(){const v=rms.map(x=>x[1]).sort((a,b)=>a-b);return Math.max(0.004,(v[Math.floor(v.length*0.9)]||0)*0.08)}
-/* the latest pause (≥0.45 s of quiet) at least 2 s into the phrase: [start, end] */
+/* the latest pause (≥0.28 s of quiet) at least 2 s into the phrase: [start, end] */
 function lastPause(seg,end){if(rms.length<10)return null;const th=quietLevel();let best=null,run_=null;
- for(const[n,r]of rms){if(n<=seg+2*SR||n>end)continue;if(r<th){if(!run_)run_=[n,n];run_[1]=n}else{if(run_&&run_[1]-run_[0]>=0.45*SR)best=run_;run_=null}}return best}
+ for(const[n,r]of rms){if(n<=seg+2*SR||n>end)continue;if(r<th){if(!run_)run_=[n,n];run_[1]=n}else{if(run_&&run_[1]-run_[0]>=0.28*SR)best=run_;run_=null}}return best}
 /* how much real speech (well above the quiet level) is in [a, b), in seconds: the model invents Quran words for silence or a beep («والمؤمنين») */
 function voiced(a,b){const th=Math.max(0.01,quietLevel()*3);let v=0,prev=null;for(const[n,r]of rms){if(prev!==null&&n>a&&n<=b&&r>th)v+=n-prev;prev=n}return v/SR}
 function tailQuiet(end){const th=quietLevel();let q=0;for(let k=rms.length-1;k>=0&&rms[k][0]>end-SR;k--){if(rms[k][1]<th)q=end-rms[k][0];else break}return q/SR}
 const words=t=>t.trim().split(/\s+/).filter(Boolean);
+const nw=w=>w.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/[ؤ]/g,"و").replace(/[ئ]/g,"ي").replace(/ء/g,"");
+function lev(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)):j}return d[a.length][b.length]}
+const near=(a,b)=>{a=nw(a);b=nw(b);return a===b||(a.length>=4&&b.length>=4&&lev(a,b)<=1)};
+/* a stretch that starts a little before a forced cut hears again the last words already passed on: drop them (allowing one garbled word at the very start, which began mid-word) */
+function dedupe(w,tail){if(!tail.length)return w;for(const off of [0,1])for(let k=Math.min(4,tail.length,w.length-off);k>=1;k--){let ok=true;for(let i=0;i<k;i++)if(!near(w[off+i],tail[tail.length-k+i])){ok=false;break}if(ok)return w.slice(off+k)}return w}
 let SEG=0,GEN=0;
-async function loop(id,cb){SEG=N+Math.round(0.6*SR);/* skip the start beep */let last="",idx=0;const MAXSEG=8;
+async function loop(id,cb){SEG=N+Math.round(0.6*SR);/* skip the start beep */let last="",idx=0,tail=[];const MAXSEG=10,OVL=Math.round(1.2*SR);
  while(live===id){const end=N,len=(end-SEG)/SR;if(len<1){await sleep(120);continue}
   if(voiced(SEG,end)<0.3){/* nothing said yet: don't ask the model, and let long silence go */if(len>6)SEG=end-2*SR;await sleep(150);continue}
   const pz=lastPause(SEG,end);
-  if(pz||len>=MAXSEG){let cut;if(pz)cut=Math.round((pz[0]+pz[1])/2);else{/* no pause for 8 s: cut at the quietest moment of the last 3 s (shorter stretches = faster passes) */let qr=1e9;cut=end;for(const[n,r]of rms)if(n>end-3*SR&&n<=end&&r<qr){qr=r;cut=n}}
-   const g=GEN,sp=voiced(SEG,cut)>=0.3,txt=sp?(await run(BUF.slice(SEG,cut))).trim():"";if(live!==id)return;if(g!==GEN)continue;SEG=cut;last="";if(txt)cb.final(txt,idx++);await sleep(20);continue}
+  if(pz||len>=MAXSEG){let cut;if(pz)cut=Math.round((pz[0]+pz[1])/2);else{/* no pause for 10 s: cut at the quietest moment of the last 3 s (shorter stretches = faster passes) */let qr=1e9;cut=end;for(const[n,r]of rms)if(n>end-3*SR&&n<=end&&r<qr){qr=r;cut=n}}
+   const g=GEN,sp=voiced(SEG,cut)>=0.3;let w=sp?dedupe(words(await run(BUF.slice(SEG,cut))),tail):[];if(live!==id)return;if(g!==GEN)continue;
+   /* words run together in recitation, so a forced cut can split one: drop the half-heard last word and start the next stretch 1.2 s earlier to hear it whole */
+   if(pz){SEG=cut;tail=[]}else{if(w.length>1)w=w.slice(0,-1);SEG=Math.max(SEG,cut-OVL);tail=w.slice(-4)}
+   last="";if(w.length)cb.final(w.join(" "),idx++);await sleep(20);continue}
   /* a phrase still being recited: pass on all its words (the app itself waits on the last one, which may be cut in half) */
   const g=GEN,txt=(await run(BUF.slice(SEG,end))).trim();if(live!==id)return;if(g!==GEN)continue;
-  const out=words(txt).join(" ");if(out&&out!==last){last=out;cb.partial(out,idx)}
+  const out=dedupe(words(txt),tail).join(" ");if(out&&out!==last){last=out;cb.partial(out,idx)}
   await sleep(40)}}
 
 window.QASR={
