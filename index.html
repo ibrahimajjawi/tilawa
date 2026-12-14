@@ -1029,5 +1029,11 @@ function go(p){closeDrawer();leaveReview();SARD=null;SARDDONE=false;stop();SESS=
  document.querySelectorAll(".sk").forEach(b=>b.onclick=()=>skin(b.dataset.s));skin("gold");
  build(p0);reset();srsUI();chips();navBtns();findBtn();try{if(localStorage.getItem("tilawa-drive")){DRIVE=true;driveBtn()}}catch(e){}try{mode(localStorage.getItem("tilawa-mode")!=="s")}catch(e){}
 })();
+/* updates show at once: GitHub lets the phone keep the page for up to 10 minutes, so compare this page's script with the live one
+   and, if it changed, reload once (never while you are reciting) */
+setTimeout(async()=>{try{if(running)return;const r=await fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"});if(!r.ok)return;const h=await r.text();
+ const a=h.indexOf("<script>\n");if(a<0)return;const live=h.slice(a+8,h.indexOf("<\/script>",a));const mine=[...document.scripts].find(x=>!x.src&&x.textContent.length>10000);
+ if(!mine||mine.textContent===live||running)return;if(Date.now()-(+sessionStorage.getItem("tilawa-upd")||0)<60000)return;sessionStorage.setItem("tilawa-upd",Date.now());
+ location.replace(location.pathname+"?v="+Date.now())}catch(e){}},1200);
 }
 </script></body></html>
