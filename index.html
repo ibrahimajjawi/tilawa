@@ -256,7 +256,7 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
 <div class="dbg" id="drawer" hidden><div class="drw" role="dialog" aria-modal="true"><div class="dhead"><b id="dTitle"></b><button class="btn" id="dClose" aria-label="إغلاق">✕</button></div><div id="dBody"><div class="pages" id="pages"></div><div id="dInfo"></div></div></div></div>
 </div>
 
-<script src="asr/qasr.js?v=4"></script>
+<script src="asr/qasr.js?v=5"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -522,7 +522,9 @@ function findCmd(text,fin){if(!DRIVE||cur>=N)return false;const cm=isCmd("",text
  FIND=false;findBtn();sBuf="";consumed=0;if(cm==="rep")repeatAyah();else if(cm==="ok")markCorrect();else if(cm==="beg")giveStart();else if(cm==="hint")giveHint();else forgot();return true}
 let LASTT="";function onPartial(text){text=dropAnn(text);LASTT=text;clearTimeout(stallT);if(ignore){ignLen=split(text).length;return}if(FIND){if(findCmd(text,false))return;seek(text,false);return}if(cur<N){process(text,false);
  /* you paused: judge what was heard now instead of waiting for the end of the phrase */
- if(!KB)stallT=setTimeout(()=>{if(!ignore&&!FIND&&cur<N&&consumed<split(text).length)process(text,true,true)},900)}}
+ /* "you paused": Apple sends a word every ~¼ s, so 0.9 s of nothing means a pause. The Quran model updates only every 1–2.5 s
+    (and sends the phrase itself at each pause), so with it this would judge words it is still hearing: wait much longer */
+ if(!KB)stallT=setTimeout(()=>{if(!ignore&&!FIND&&cur<N&&consumed<split(text).length)process(text,true,true)},(window.QASR&&QASR.live)?4500:900)}}
 let cmdT=0,cmdLen=0;
 function onFinal(text){text=dropAnn(text);clearTimeout(stallT);if(ignore){consumed=0;ignLen=0;cmdT=0;return}if(FIND){if(findCmd(text,true))return;seek(text,true);return}if(cur<N)process(text,true);else consumed=0}
 /* find by recitation */

@@ -52,17 +52,23 @@ const words=t=>t.trim().split(/\s+/).filter(Boolean);
 const nw=w=>w.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/[ؤ]/g,"و").replace(/[ئ]/g,"ي").replace(/ء/g,"");
 function lev(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)):j}return d[a.length][b.length]}
 const near=(a,b)=>{a=nw(a);b=nw(b);return a===b||(a.length>=4&&b.length>=4&&lev(a,b)<=1)};
-/* a stretch that starts a little before a forced cut hears again the last words already passed on: drop them (allowing one garbled word at the very start, which began mid-word) */
-function dedupe(w,tail){if(!tail.length)return w;for(const off of [0,1])for(let k=Math.min(4,tail.length,w.length-off);k>=1;k--){let ok=true;for(let i=0;i<k;i++)if(!near(w[off+i],tail[tail.length-k+i])){ok=false;break}if(ok)return w.slice(off+k)}return w}
+/* a stretch that starts a little before a forced cut hears again the last words already passed on: drop them (allowing up to two garbled words at the very start, which began mid-word) */
+function dedupe(w,tail){if(!tail.length)return w;for(const off of [0,1,2])for(let k=Math.min(4,tail.length,w.length-off);k>=1;k--){let ok=true;for(let i=0;i<k;i++)if(!near(w[off+i],tail[tail.length-k+i])){ok=false;break}if(ok)return w.slice(off+k)}return w}
 let SEG=0,GEN=0;
-async function loop(id,cb){SEG=N+Math.round(0.6*SR);/* skip the start beep */let last="",idx=0,tail=[];const MAXSEG=10,OVL=Math.round(1.2*SR);
+/* the softest moment between words in [a, b): even connected recitation dips there. Returns a sample index, or 0 if nothing dips under 30% of the loud level */
+function softDip(a,b){const v=rms.map(x=>x[1]).sort((x,y)=>x-y),loud=v[Math.floor(v.length*0.9)]||0,th=loud*0.3;let best=0,br=1e9;
+ for(const[n,r]of rms)if(n>a&&n<b&&r<th&&r<=br){br=r;best=n}return best}
+async function loop(id,cb){SEG=N+Math.round(0.6*SR);/* skip the start beep */let last="",idx=0,tail=[];const SOFT=7,HARD=16,OVL=Math.round(2.2*SR);
  while(live===id){const end=N,len=(end-SEG)/SR;if(len<1){await sleep(120);continue}
   if(voiced(SEG,end)<0.3){/* nothing said yet: don't ask the model, and let long silence go */if(len>6)SEG=end-2*SR;await sleep(150);continue}
-  const pz=lastPause(SEG,end);
-  if(pz||len>=MAXSEG){let cut;if(pz)cut=Math.round((pz[0]+pz[1])/2);else{/* no pause for 10 s: cut at the quietest moment of the last 3 s (shorter stretches = faster passes) */let qr=1e9;cut=end;for(const[n,r]of rms)if(n>end-3*SR&&n<=end&&r<qr){qr=r;cut=n}}
-   const g=GEN,sp=voiced(SEG,cut)>=0.3;let w=sp?dedupe(words(await run(BUF.slice(SEG,cut))),tail):[];if(live!==id)return;if(g!==GEN)continue;
-   /* words run together in recitation, so a forced cut can split one: drop the half-heard last word and start the next stretch 1.2 s earlier to hear it whole */
-   if(pz){SEG=cut;tail=[]}else{if(w.length>1)w=w.slice(0,-1);SEG=Math.max(SEG,cut-OVL);tail=w.slice(-4)}
+  /* where to end this phrase: at your pause; after 7 s without one, at the softest moment between two words; only after 16 s, anywhere */
+  const pz=lastPause(SEG,end);let cut=0,forced=false;
+  if(pz)cut=Math.round((pz[0]+pz[1])/2);
+  else if(len>=SOFT)cut=softDip(SEG+3*SR,end-Math.round(0.5*SR));
+  if(!cut&&len>=HARD){forced=true;let qr=1e9;cut=end;for(const[n,r]of rms)if(n>end-3*SR&&n<=end&&r<qr){qr=r;cut=n}}
+  if(cut){const g=GEN,sp=voiced(SEG,cut)>=0.3;let w=sp?dedupe(words(await run(BUF.slice(SEG,cut))),tail):[];if(live!==id)return;if(g!==GEN)continue;
+   /* a forced cut can split a word: drop the half-heard last word and start the next stretch 2.2 s earlier (rare: only after 16 s with no dip at all) */
+   if(forced){if(w.length>1)w=w.slice(0,-1);SEG=Math.max(SEG,cut-OVL);tail=w.slice(-4)}else{SEG=cut;tail=[]}
    last="";if(w.length)cb.final(w.join(" "),idx++);await sleep(20);continue}
   /* a phrase still being recited: pass on all its words (the app itself waits on the last one, which may be cut in half) */
   const g=GEN,txt=(await run(BUF.slice(SEG,end))).trim();if(live!==id)return;if(g!==GEN)continue;
