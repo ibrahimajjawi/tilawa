@@ -190,7 +190,8 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
  .bottom .prog{display:block;position:fixed;top:env(safe-area-inset-top);left:0;right:0;height:3px;border-radius:0;background:transparent;z-index:41;pointer-events:none}
  .bottom .prog i{background:#c39a3a}
  /* messages float just above the buttons, where you can see them while reciting; tap to close */
- #msg{position:fixed;left:12px;right:12px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:25;margin:0;padding:9px 14px;border-radius:14px;
+ #msg .cmds{text-align:start;margin:6px 0 4px;line-height:1.8}#msg small{opacity:.7}
+ #msg{position:fixed;left:12px;right:12px;max-height:60vh;overflow:auto;bottom:calc(98px + env(safe-area-inset-bottom));z-index:25;margin:0;padding:9px 14px;border-radius:14px;
   background:var(--ink);color:var(--paper);font-size:14px;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.18);text-align:center}
 }
 </style></head><body><div class="wrap">
@@ -694,7 +695,8 @@ async function forgot(){if(cur>=N)return;const s=W[cur].s,a=W[cur].ay,parts=[];l
  await recite(segsOf(cur,i),parts.join(" "))}
 function driveBtn(){$("drive").textContent=DRIVE?"وضع القيادة: مفعّل":"وضع القيادة";$("drive").className="btn"+(DRIVE?" pri":"")}
 $("drive").onclick=()=>{audioUnlock();DRIVE=!DRIVE;driveBtn();try{localStorage.setItem("tilawa-drive",DRIVE?"1":"")}catch(e){}
- $("msg").innerHTML=DRIVE?"وضع القيادة: ضع الجهاز في مكان آمن واضغط «ابحث بالتلاوة»، ثم اقرأ. إن أخطأت سمعت تنبيهًا قصيرًا. وإن أردت أن تُقرأ عليك الآية التي أنت فيها من أولها فقل «repeat the verse». وإن نسيت فقل بالإنجليزية «tell me the next verse»، فتُقرأ عليك بقية الآية بصوت الشيخ ياسر الدوسري، ثم تعيدها أنت ويُتحقّق من قراءتك. وفي آخر الصفحة تُقرأ عليك النتيجة وتنتقل إلى الصفحة التالية وحدها.":"";
+ $("msg").innerHTML=DRIVE?`<b>وضع القيادة</b>: ضع الجهاز في مكان آمن، واضغط «ابحث بالتلاوة»، ثم اقرأ. إن أخطأت سمعت تنبيهًا قصيرًا، وفي آخر الصفحة تُقرأ عليك النتيجة وتنتقل إلى الصفحة التالية وحدها.
+<div class="cmds">قل بصوتك:<br>«<b>البداية</b>» تظهر لك الكلمات الخمس التالية (بالأصفر)<br>«<b>ساعدني</b>» أو «<b>تلميح</b>» تظهر لك الكلمتان التاليتان (بالأحمر)<br>«<b>الآية التالية</b>» يقرأ عليك الشيخ بقية الآية، ثم تعيدها أنت<br>«<b>صحيح</b>» إذا عُلّمت كلمةٌ خطأً وأنت قرأتها صحيحة</div><small>اضغط في أي مكان لإغلاق هذه الرسالة.</small>`:"";
  if(DRIVE){say("تَمَّ تَفْعِيلُ وَضْعِ القِيادَةْ");setTimeout(()=>{if(!arVoice())$("msg").innerHTML+=`<br><span class="badc">لا يوجد صوت عربي في هذا الجهاز، فثبّت صوتًا عربيًّا من إعدادات النظام.</span>`},800)}};
 function btn(){findBtn()}
 (async()=>{try{if(window.claude&&window.claude.use){DICT=await window.claude.use("dictation");if(DICT){DICT.onPartial(({text})=>onPartial(text));DICT.onFinal(({text})=>onFinal(text));DICT.onState(({state})=>{running=state==="listening";if(running)micOn();else STARTING=false;btn()})}}}catch(e){DICT=null}})();
@@ -995,8 +997,11 @@ function asrView(){$("asrBtn").textContent=QMODE==="q"?"التعرّف على ا
 $("asrBtn").onclick=()=>{if(running)stop();QMODE=QMODE==="q"?"a":"q";QFAIL=false;try{localStorage.setItem("tilawa-asr",QMODE)}catch(e){}asrView()};
 /* once the model has been downloaded, get it ready in the background so the first tap starts quickly */
 try{if(QON()&&localStorage.getItem("tilawa-qdl"))setTimeout(()=>QASR.load().catch(()=>{}),2500)}catch(e){}
-{const m=$("msg");let t=null;const arm=()=>{clearTimeout(t);if(m.textContent.trim()&&matchMedia("(max-width:600px)").matches)t=setTimeout(()=>{m.textContent=""},9000)};
- new MutationObserver(arm).observe(m,{childList:true,characterData:true,subtree:true});m.addEventListener("click",()=>{clearTimeout(t);m.textContent=""})}
+{const m=$("msg");let t=null;const ph=()=>matchMedia("(max-width:600px)").matches;
+ const arm=()=>{clearTimeout(t);const n=m.textContent.trim().length;if(n&&n<140&&ph())t=setTimeout(()=>{m.textContent=""},9000)};
+ new MutationObserver(arm).observe(m,{childList:true,characterData:true,subtree:true});
+ /* on the phone the message floats over the page: a tap anywhere closes it (a button tapped still does its job) */
+ document.addEventListener("pointerdown",()=>{if(ph()&&m.textContent.trim()){clearTimeout(t);m.textContent=""}},true)}
 function fgView(){$("fgBtn").textContent=FORGIVE?"التسامح مع أخطاء السماع: مُفعَّل":"التسامح مع أخطاء السماع: مُطفأ"}fgView();
 $("fgBtn").onclick=()=>{FORGIVE=!FORGIVE;try{localStorage.setItem("tilawa-forgive",FORGIVE?"1":"0")}catch(e){}fgView()};
 const MARKS=new Set(["unk","err","skip","miss","fix","hint","help"]);
