@@ -109,7 +109,9 @@ textarea{display:none;width:100%;font:inherit;font-size:16px;padding:6px;border:
 .basm{text-align:center;font:clamp(22px,4.6vw,30px)/1.8 "Amiri Quran",Amiri,serif;margin-bottom:6px}
 .text{font:clamp(17px,4.4vw,29px)/2.25 "Amiri Quran",Amiri,serif}
 .ln{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:baseline;column-gap:.4em}
-.ln>*{flex:none;min-width:auto} /* words never squeeze into each other: a long line is shrunk as a whole by fit() */
+.ln>*{flex:none;min-width:auto}
+.text.qpc{font-size:30px;line-height:1.8}.text .ln.q{justify-content:center;column-gap:0}.text .ln.q.full{justify-content:space-between}.ln.q .w{padding:0;border-radius:3px}.endq{color:var(--mnum);flex:none}
+.ph{display:none} /* words never squeeze into each other: a long line is shrunk as a whole by fit() */
 .short .ln{justify-content:center;column-gap:.35em;font-size:1.15em}
 .fc{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-items:end;height:130px;margin:6px 0 2px}.fc.m{grid-template-columns:repeat(30,1fr);gap:2px}.fb{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}.fbar{width:70%;min-height:2px;background:var(--frame);border-radius:4px 4px 0 0}.fc.m .fbar{width:85%}.fb.on .fbar{background:var(--gold)}.fn{font-size:12px;margin-bottom:2px}.fc.m .fn{font-size:9px}.fl{font-size:11px;margin-top:3px;white-space:nowrap}.fc.m .fl{font-size:8px}.fct{margin-bottom:4px}.fcp{white-space:nowrap}.fcTabs .btn.on{background:var(--frame);color:var(--paper)}.pop .opts button.now{width:100%;background:var(--frame);color:var(--paper);font-weight:700;font-size:16px;padding:9px;border-radius:8px;border:0}.pages{margin:2px 0 8px;display:grid;gap:6px}.surs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:6px}.sr{display:flex;gap:4px;align-items:stretch}.sr .pg{flex:1;font-family:Amiri,serif;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:8px}.spg{font-size:13px;opacity:.6}.sr .sardb{padding:0 10px;font-size:13px}.sect .st{text-align:center;font:700 17px Amiri,serif;color:var(--frame)}.pg{font:inherit;font-size:14px;min-height:44px;min-width:52px;padding:2px 10px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;line-height:1.3}
 .pg small{display:block;font-size:12px;color:var(--muted)}.pg.on{background:var(--frame);border-color:var(--frame);color:var(--paper)}.pg.on small{color:var(--paper)}
@@ -153,23 +155,25 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
 
 /* phone layout (like Tarteel): slim page bar on top, the mushaf page across the whole screen, the buttons in a bar at the bottom */
 @media (max-width:600px){
- .wrap{padding:0 0 150px}
+ .wrap{padding:0 0 104px}
  .ctl{padding:6px 8px 4px;border-bottom:1px solid var(--line)}
- .where{margin-bottom:0}
+ .where{display:none}
+ .ctl{padding:0;border:0}
  .where .btn{min-height:38px;padding:2px 10px;font-size:14px}
  .where .btn.pick{flex:1;font-size:14px}
  .ctl .row{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--paper);border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(0,0,0,.08);
-  padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
- .ctl .row .btn{min-height:40px;padding:2px 4px;font-size:13px;border-radius:12px}
- .ctl .row .btn.find{grid-column:1/-1;order:-1;min-height:52px;font-size:18px;border-radius:26px}
+  padding:5px 6px calc(5px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr) 1.3fr;grid-template-areas:"p f f f n" "k t s d m";gap:5px}
+ .ctl .row .btn{min-height:32px;padding:1px 3px;font-size:12px;border-radius:10px}
+ .ctl .row .btn.find{grid-area:f;min-height:40px;font-size:16px;border-radius:20px}
+ .ctl .row .ph{display:block}#bPrev{grid-area:p}#bNext{grid-area:n}#bPick{grid-area:k}#today{grid-area:t}#show{grid-area:s}#drive{grid-area:d}.ctl .row .seg{grid-area:m}
+ #bPrev,#bNext{font-size:16px}
  .ctl .row .seg{display:flex}
- .ctl .row .seg button{flex:1;min-height:40px;padding:2px 4px;font-size:13px}
+ .ctl .row .seg button{flex:1;min-height:32px;padding:1px 3px;font-size:12px}
  .page{margin:0;padding:0;background:var(--paper);outline:none;border:0;border-radius:0;box-shadow:none}
  .page::before,.page::after,.sheet::before,.sheet::after{display:none}
  .sheet{padding:4px 5px 8px;box-shadow:none;border:0}
  .phead{font-size:12px;margin-bottom:0;opacity:.8}
  .phead span{border:0;padding:0 4px}
- #pjp{display:none}
  .text{font-size:22px;line-height:1.85}
  .ln{font-size:1em;column-gap:.1em}
  .text .end{width:1em;height:1em;margin:0}
@@ -181,6 +185,7 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
  <div class="where"><button class="btn nav" id="prevp" aria-label="الصفحة السابقة">→</button><button class="btn pick" id="pickBtn"><span id="sub"></span> <span class="caret">▾</span></button><button class="btn nav" id="nextp2" aria-label="الصفحة التالية">←</button></div>
  <div class="row">
   <button class="btn find" id="find">ابحث بالتلاوة</button>
+  <button class="btn ph" id="bPrev" aria-label="الصفحة السابقة">→</button><button class="btn ph" id="bPick" aria-label="اختر الجزء أو الصفحة">📖 <span id="bpg"></span> ▾</button><button class="btn ph" id="bNext" aria-label="الصفحة التالية">←</button>
   <button class="btn" id="today">مراجعة اليوم</button>
   <button class="btn" id="show">أظهر الكلمة</button>
   <button class="btn" id="drive">وضع القيادة</button>
@@ -300,6 +305,10 @@ function same(h,t){const shd=/\u0651[\u064B-\u0650\u0652]*$/.test(String(t).trim
  if(t.length>=3&&/ا$/.test(t)&&(h===t.slice(0,-1)||h===t.slice(0,-1)+"ن"||h===t.slice(0,-1)+"ه"))return true;if(t.length<5)return false;
  if(h==="و"+t||t==="و"+h||h==="ف"+t||t==="ف"+h)return false;return lev(h,t)<=1&&softEdit(h,t)}
 let PAGES={};
+/* King Fahd Complex mushaf font (QCF v1): one font per page, glyph codes per word in qpc.json (same order as the page's tokens) */
+let QP=null,QL=null;const QF={};
+function qfont(p){if(!QP||!QP[p])return Promise.reject(new Error("no qpc"));if(!QF[p]){const f=new FontFace("qp"+p,`url(qpc/p${p}.woff2)`,{display:"block"});QF[p]=f.load().then(x=>{document.fonts.add(x);QF[p].ok=true;return x});QF[p].catch(()=>{delete QF[p]})}return QF[p]}
+const QOK=p=>!!(QF[p]&&QF[p].ok);
 const SN=["سُورَةُ ٱلْفَاتِحَةِ", "سُورَةُ البَقَرَةِ", "سُورَةُ آلِ عِمۡرَانَ", "سُورَةُ النِّسَاءِ", "سُورَةُ المَائـِدَةِ", "سُورَةُ الأَنۡعَامِ", "سُورَةُ الأَعۡرَافِ", "سُورَةُ الأَنفَالِ", "سُورَةُ التَّوۡبَةِ", "سُورَةُ يُونُسَ", "سُورَةُ هُودٍ", "سُورَةُ يُوسُفَ", "سُورَةُ الرَّعۡدِ", "سُورَةُ إِبۡرَاهِيمَ", "سُورَةُ الحِجۡرِ", "سُورَةُ النَّحۡلِ", "سُورَةُ الإِسۡرَاءِ", "سُورَةُ الكَهۡفِ", "سُورَةُ مَرۡيَمَ", "سُورَةُ طه", "سُورَةُ الأَنبِيَاءِ", "سُورَةُ الحَجِّ", "سُورَةُ المُؤۡمِنُونَ", "سُورَةُ النُّورِ", "سُورَةُ الفُرۡقَانِ", "سُورَةُ الشُّعَرَاءِ", "سُورَةُ النَّمۡلِ", "سُورَةُ القَصَصِ", "سُورَةُ العَنكَبُوتِ", "سُورَةُ الرُّومِ", "سُورَةُ لُقۡمَانَ", "سُورَةُ السَّجۡدَةِ", "سُورَةُ الأَحۡزَابِ", "سُورَةُ سَبَإٍ", "سُورَةُ فَاطِرٍ", "سُورَةُ يسٓ", "سُورَةُ الصَّافَّاتِ", "سُورَةُ صٓ", "سُورَةُ الزُّمَرِ", "سُورَةُ غَافِرٍ", "سُورَةُ فُصِّلَتۡ", "سُورَةُ الشُّورَىٰ", "سُورَةُ الزُّخۡرُفِ", "سُورَةُ الدُّخَانِ", "سُورَةُ الجَاثِيَةِ", "سُورَةُ الأَحۡقَافِ", "سُورَةُ مُحَمَّدٍ", "سُورَةُ الفَتۡحِ", "سُورَةُ الحُجُرَاتِ", "سُورَةُ قٓ", "سُورَةُ الذَّارِيَاتِ", "سُورَةُ الطُّورِ", "سُورَةُ النَّجۡمِ", "سُورَةُ القَمَرِ", "سُورَةُ الرَّحۡمَٰن", "سُورَةُ الوَاقِعَةِ", "سُورَةُ الحَدِيدِ", "سُورَةُ المُجَادلَةِ", "سُورَةُ الحَشۡرِ", "سُورَةُ المُمۡتَحنَةِ", "سُورَةُ الصَّفِّ", "سُورَةُ الجُمُعَةِ", "سُورَةُ المُنَافِقُونَ", "سُورَةُ التَّغَابُنِ", "سُورَةُ الطَّلَاقِ", "سُورَةُ التَّحۡرِيمِ", "سُورَةُ المُلۡكِ", "سُورَةُ القَلَمِ", "سُورَةُ الحَاقَّةِ", "سُورَةُ المَعَارِجِ", "سُورَةُ نُوحٍ", "سُورَةُ الجِنِّ", "سُورَةُ المُزَّمِّلِ", "سُورَةُ المُدَّثِّرِ", "سُورَةُ القِيَامَةِ", "سُورَةُ الإِنسَانِ", "سُورَةُ المُرۡسَلَاتِ", "سُورَةُ النَّبَإِ", "سُورَةُ النَّازِعَاتِ", "سُورَةُ عَبَسَ", "سُورَةُ التَّكۡوِيرِ", "سُورَةُ الانفِطَارِ", "سُورَةُ المُطَفِّفِينَ", "سُورَةُ الانشِقَاقِ", "سُورَةُ البُرُوجِ", "سُورَةُ الطَّارِقِ", "سُورَةُ الأَعۡلَىٰ", "سُورَةُ الغَاشِيَةِ", "سُورَةُ الفَجۡرِ", "سُورَةُ البَلَدِ", "سُورَةُ الشَّمۡسِ", "سُورَةُ اللَّيۡلِ", "سُورَةُ الضُّحَىٰ", "سُورَةُ الشَّرۡحِ", "سُورَةُ التِّينِ", "سُورَةُ العَلَقِ", "سُورَةُ القَدۡرِ", "سُورَةُ البَيِّنَةِ", "سُورَةُ الزَّلۡزَلَةِ", "سُورَةُ العَادِيَاتِ", "سُورَةُ القَارِعَةِ", "سُورَةُ التَّكَاثُرِ", "سُورَةُ العَصۡرِ", "سُورَةُ الهُمَزَةِ", "سُورَةُ الفِيلِ", "سُورَةُ قُرَيۡشٍ", "سُورَةُ المَاعُونِ", "سُورَةُ الكَوۡثَرِ", "سُورَةُ الكَافِرُونَ", "سُورَةُ النَّصۡرِ", "سُورَةُ المَسَدِ", "سُورَةُ الإِخۡلَاصِ", "سُورَةُ الفَلَقِ", "سُورَةُ النَّاسِ"];
 const RNG=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
 const SECT=[{t:"الجزء الأول",p:RNG(1,21)},{t:"الجزء الثاني",p:RNG(22,41)},{t:"الجزء الثالث",p:RNG(42,62)},{t:"الجزء الرابع",p:RNG(63,81)},{t:"الجزء الخامس",p:RNG(82,101)},{t:"الجزء السادس",p:RNG(102,121)},{t:"الجزء السابع",p:RNG(122,141)},{t:"الجزء الثامن",p:RNG(142,161)},{t:"الجزء التاسع",p:RNG(162,181)},{t:"الجزء العاشر",p:RNG(182,201)},{t:"الجزء الحادي عشر",p:RNG(202,221)},{t:"الجزء الثاني عشر",p:RNG(222,241)},{t:"الجزء الثالث عشر",p:RNG(242,261)},{t:"الجزء الرابع عشر",p:RNG(262,281)},{t:"الجزء الخامس عشر",p:RNG(282,301)},{t:"الجزء السادس عشر",p:RNG(302,321)},{t:"الجزء السابع عشر",p:RNG(322,341)},{t:"الجزء الثامن عشر",p:RNG(342,361)},{t:"الجزء التاسع عشر",p:RNG(362,381)},{t:"الجزء العشرون",p:RNG(382,401)},{t:"الجزء الحادي والعشرون",p:RNG(402,421)},{t:"الجزء الثاني والعشرون",p:RNG(422,441)},{t:"الجزء الثالث والعشرون",p:RNG(442,461)},{t:"الجزء الرابع والعشرون",p:RNG(462,481)},{t:"الجزء الخامس والعشرون",p:RNG(482,502)},{t:"الجزء السادس والعشرون",p:RNG(503,521)},{t:"الجزء السابع والعشرون",p:RNG(522,541)},{t:"الجزء الثامن والعشرون",p:RNG(542,561)},{t:"الجزء التاسع والعشرون",p:RNG(562,581)},{t:"الجزء الثلاثون",p:RNG(582,604)}];
@@ -343,8 +352,12 @@ const LNRE=new RegExp("^("+[...new Set(Object.values(LN).flat())].join("|")+")+$
 let LINK=null;
 /* announce the page only when a review jumps you to it (not the very next page, not a page you chose) */
 let PREVP=0,ANNOK=false;function build(p){ANNOK=REVIEW&&p!==PREVP+1&&p!==PREVP;PREVP=p;PG=p;if(DRIVE&&ANNOK)setTimeout(()=>{if(PG===p)announce()},350);W=[];LINES=PAGES[p].L.map(line=>line.map(it=>{if(it[0]==="e")return{e:it[1],s:it[2]};const w=mkW(it);w.i=W.length;W.push(w);return w}));N=W.length;
+ QL=null;{const qd=QP&&QP[p],fl=LINES.flat();if(qd&&qd[0].length===fl.length){const g=new Map();fl.forEach((x,k)=>{x.q=qd[0][k];x.qf=(qd[2]&&qd[2][k])||p;const key=x.qf*16+qd[1].charCodeAt(k)-96;if(!g.has(key))g.set(key,[]);g.get(key).push(x)});QL=[...g.values()]}}
  joinAlts(W);
- LINK=null;const np=p+1;if(PAGES[np]){const line=PAGES[np].L[0].map(it=>{if(it[0]==="e")return{e:it[1],s:it[2]};const w=mkW(it);w.link=true;w.i=W.length;W.push(w);return w});LINK={p:np,line,n:line.filter(x=>x.e==null).length}}
+ LINK=null;const np=p+1;if(PAGES[np]){const line=PAGES[np].L[0].map(it=>{if(it[0]==="e")return{e:it[1],s:it[2]};const w=mkW(it);w.link=true;w.i=W.length;W.push(w);return w});LINK={p:np,line,n:line.filter(x=>x.e==null).length};
+  const qn=QP&&QP[np];if(qn){const fl=PAGES[np].L.flat(),c1=qn[1][0],f1=(qn[2]&&qn[2][0])||np;let m=0;while(m<qn[1].length&&qn[1][m]===c1&&((qn[2]&&qn[2][m])||np)===f1)m++;const ql=[];for(let k=0;k<m;k++){const x=k<line.length?line[k]:fl[k][0]==="e"?{e:fl[k][1],s:fl[k][2]}:null;if(!x)break;x.q=qn[0][k];x.qf=f1;ql.push(x)}LINK.ql=ql;LINK.qf=f1}}
+ if(QL){const re=()=>{if(PG===p)draw()};qfont(p).then(re,()=>{});for(const x of QL.flat())if(x.qf!==p&&!QF[x.qf])qfont(x.qf).then(re,()=>{});if(PAGES[np])qfont(np).then(re,()=>{});if(PAGES[np+1])qfont(np+1).catch(()=>{})}
+ {const b=$("bpg");if(b)b.textContent=AR(p)}
  {const c={};for(const w of W){const k=(w.link?"L":"")+(w.s*1000+w.ay);w.wp=c[k]=(c[k]??-1)+1}}/* each word's place in its verse, to find it in the recording */
  const fr=FROM(p),f=W.find(w=>w.s>=fr)||W[0];N=W.length;const sec=secOf(p);
  $("sub").textContent=`الصفحة ${AR(p)} · ${AR(JPOS(p))} من الجزء ${AR(PAGES[p].j)} · ${SNAME(f.s)}`;$("pickBtn").classList.toggle("m5",JPOS(p)%5===0);
@@ -356,6 +369,14 @@ let st=[],cur=0,consumed=0,running=false,DICT=null,rec=null,KB=false,kbT=null;
 let START=0;function reset(){const fr=FROM(PG);st=W.map(w=>({s:w.s<fr?"pre":"pend",tries:0}));START=Math.max(0,st.findIndex(x=>x.s==="pend"));cur=START;consumed=0;$("kb").value="";cmdLen=0;rp=null;lastTok="";wrongAt=-1;$("heard").textContent="…";draw()}
 const HEAD=line=>{const x=line[0];return x&&x.e==null&&x.ay===1&&(x.i===0||W[x.i-1].s!==x.s)?`<div class="sura">${esc(SN[x.s-1])}</div>${x.s!==1&&x.s!==9?`<div class="basm">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</div>`:""}`:""};
 function fit(){const t=$("text");if(!t)return;t.style.fontSize="";const ls=[...t.querySelectorAll(".ln")];
+ /* King Fahd font: every line is drawn to the same width, so one size for the whole page makes the lines fill it like the printed mushaf */
+ if(t.classList.contains("qpc")){const ws=ls.map(l=>{l.style.fontSize="";l.classList.remove("full");return[...l.children].reduce((a,c)=>a+c.getBoundingClientRect().width,0)});
+  const mx=Math.max(1,...ws.slice(0,ls.length-(LINK?1:0))),av=ls[0]?ls[0].clientWidth:0;if(!av)return;
+  const base=parseFloat(getComputedStyle(t).fontSize)||30;let k=av/mx*0.94;if(base*k>46)k=46/base;
+  ls.forEach((l,j)=>{const lk=l.classList.contains("link")?Math.min(k,av/Math.max(1,ws[j])*0.94):k;l.style.fontSize=lk+"em";if(ws[j]*lk>=mx*k*0.8&&!t.classList.contains("short"))l.classList.add("full")});
+  t.style.lineHeight="";if(matchMedia("(max-width:600px)").matches){const r=document.querySelector(".ctl .row"),top=t.getBoundingClientRect().top+scrollY,room=innerHeight-(r?r.offsetHeight:0)-top-(LINK?0:24)-4,lk=LINK?[...t.children].filter(e=>e.matches(".linkbar,.ln.link")).reduce((a,e)=>a+e.offsetHeight,0):0;
+   const h=t.offsetHeight-lk,lh=parseFloat(getComputedStyle(t).lineHeight)/base;if(h>room&&room>200){const nl=ls.length-(LINK?1:0),fixed=h-nl*lh*base*k;t.style.lineHeight=Math.max(1.35,(room-fixed)/(nl*base*k))}}
+  return}
  /* phone: every line the same size (the smallest that fits the longest line), and full lines stretched edge to edge like a printed mushaf */
  if(matchMedia("(max-width:600px)").matches){let k=1;const r=[];for(const l of ls){l.style.fontSize="";l.classList.remove("full");const kids=[...l.children].map(c=>c.getBoundingClientRect()).filter(x=>x.width);const cw=kids.length?Math.max(...kids.map(x=>x.right))-Math.min(...kids.map(x=>x.left)):l.scrollWidth;const q=l.clientWidth/Math.max(1,cw);r.push(q);if(q<k)k=q}
   k=Math.min(1,k*0.97);ls.forEach((l,j)=>{l.style.fontSize=k+"em";if(r[j]<k/0.97/0.6)l.classList.add("full")});return}
@@ -372,9 +393,11 @@ function skin(s){SKIN=s;const pg=$("page");pg.classList.remove("sk-classic","sk-
 /* a page's place in its juz (1, 2, 3 …): juz 1 starts on page 1, every other juz on 2+20×(juz−1) */
 const JPOS=p=>{const j=PAGES[p]&&PAGES[p].j;return j?p-(j===1?1:2+(j-1)*20)+1:0};
 function pnoH(p){return SKIN==="blue"||SKIN==="gold"?mark(p):`<span style="font:16px Amiri,serif;color:var(--mnum)">${AR(p)}</span>`}
-const wSpan=x=>x.e!=null?mark(x.e):`<span class="w ${st[x.i].s}${x.i===cur?" cur":""}" id="w${x.i}">${esc(x.d)}</span>`;
-function draw(){$("text").innerHTML=LINES.map(line=>`${HEAD(line)}<div class="ln">${line.map(wSpan).join("")}</div>`).join("")+
- (LINK?`<div class="linkbar"><span>الربط: أول سطر من الصفحة ${AR(LINK.p)}</span></div><div class="ln link">${LINK.line.map(wSpan).join("")}</div>`:"");
+const wSpan=(x,q)=>x.e!=null?(q&&x.q?`<span class="endq">${esc(x.q)}</span>`:mark(x.e)):`<span class="w ${st[x.i].s}${x.i===cur?" cur":""}" id="w${x.i}">${esc(q&&x.q?x.q:x.d)}</span>`;
+function draw(){const qp=!!(QL&&QL.every(l=>l.every(x=>QOK(x.qf)))),t=$("text");t.classList.toggle("qpc",qp);const fam=p=>` style="font-family:qp${p},'Amiri Quran',serif"`;
+ let h=(qp?QL:LINES).map(line=>`${HEAD(line)}<div class="ln${qp?" q":""}"${qp?fam(line[0].qf):""}>${line.map(x=>wSpan(x,qp)).join("")}</div>`).join("");
+ if(LINK){const lq=qp&&LINK.ql&&QOK(LINK.qf);h+=`<div class="linkbar"><span>الربط: أول سطر من الصفحة ${AR(LINK.p)}</span></div><div class="ln link${lq?" q":""}"${lq?fam(LINK.qf):""}>${(lq?LINK.ql:LINK.line).map(x=>wSpan(x,lq)).join("")}</div>`}
+ t.innerHTML=h;
  const sk=$("skipLink");if(sk)sk.onclick=skipLink;bar();fit()}
 function paint(i){const e=$("w"+i);if(e)e.className=`w ${st[i].s}${i===cur?" cur":""}`}
 function bar(){$("bar").style.width=(cur/N*100)+"%"}
@@ -916,8 +939,11 @@ function renderSess(done){if(!SESS.length){$("sum").style.display="none";return}
 $("show").onclick=()=>{if(cur<N)advance("miss")};
 /* previous / next page: keeps listening, starts from the top of that page */
 function nav(d){leaveReview();if(SARD!=null&&!SARDX.p.includes(PG+d)){SARD=null;SARDDONE=false}const k=PN.indexOf(PG)+d;if(k<0||k>=PN.length)return;const p=PN[k];if(CURSEC!=null&&!SECT[CURSEC].p.includes(p))setSec(null);FIND=false;build(p);reset();chips();findBtn();try{localStorage.setItem("tilawa-page",p)}catch(e){}$("page").scrollIntoView({block:"start",behavior:"smooth"});navBtns()}
-function navBtns(){const k=PN.indexOf(PG);$("prevp").disabled=k<=0;$("nextp2").disabled=k>=PN.length-1}
-$("prevp").onclick=()=>nav(-1);$("nextp2").onclick=()=>nav(1);
+function navBtns(){const k=PN.indexOf(PG);$("prevp").disabled=$("bPrev").disabled=k<=0;$("nextp2").disabled=$("bNext").disabled=k>=PN.length-1}
+$("prevp").onclick=$("bPrev").onclick=()=>nav(-1);$("nextp2").onclick=$("bNext").onclick=()=>nav(1);
+/* phone: swipe the page sideways to turn it (right = next page, as in a printed mushaf) */
+{let sx=0,sy=0,t0=0;const pg=$("page");pg.addEventListener("touchstart",e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;t0=Date.now()},{passive:true});
+ pg.addEventListener("touchend",e=>{const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>70&&Math.abs(dy)<50&&Date.now()-t0<600)nav(dx>0?1:-1)},{passive:true})}
 function mode(h){$("page").classList.toggle("hide",h);$("mHide").classList.toggle("on",h);$("mShow").classList.toggle("on",!h);try{localStorage.setItem("tilawa-mode",h?"h":"s")}catch(e){}}
 $("mHide").onclick=()=>mode(true);$("mShow").onclick=()=>mode(false);
 /* the surahs you have, for the table of contents: first page, all pages, and where each starts */
@@ -948,12 +974,12 @@ $("text").addEventListener("click",ev=>{const e=ev.target.closest(".w");if(!e)re
 document.addEventListener("click",e=>{if(!e.target.closest("#fgPop"))fgClose()},true);document.addEventListener("scroll",fgClose,true);
 $("heardBtn").onclick=()=>{const on=$("heard").classList.contains("off");heardView(on);if(on)$("heard").scrollIntoView({block:"center",behavior:"smooth"})};
 try{heardView(!!localStorage.getItem("tilawa-heard"))}catch(e){heardView(false)}
-$("pickBtn").onclick=()=>openDrawer("pages");$("infoBtn").onclick=()=>openDrawer("info");$("dClose").onclick=closeDrawer;
+$("pickBtn").onclick=$("bPick").onclick=()=>openDrawer("pages");$("infoBtn").onclick=()=>openDrawer("info");$("dClose").onclick=closeDrawer;
 $("drawer").onclick=e=>{if(e.target===$("drawer"))closeDrawer()};document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDrawer()});
 function go(p){closeDrawer();leaveReview();SARD=null;SARDDONE=false;stop();SESS=[];renderSess();build(p);reset();chips();navBtns();try{localStorage.setItem("tilawa-page",p)}catch(e){}$("page").scrollIntoView({block:"start",behavior:"smooth"})}
 /* the mushaf pages live beside the page in pages.json */
-(async()=>{try{PAGES=await (await fetch("pages.json")).json()}catch(e){$("heard").textContent="تعذّر تحميل صفحات المصحف.";return}
- PN=Object.keys(PAGES).map(Number).sort((a,b)=>a-b);
+(async()=>{const qpP=fetch("qpc.json").then(r=>r.ok?r.json():null).catch(()=>null);try{PAGES=await (await fetch("pages.json")).json()}catch(e){$("heard").textContent="تعذّر تحميل صفحات المصحف.";return}
+ QP=await qpP;PN=Object.keys(PAGES).map(Number).sort((a,b)=>a-b);
  let p0=PN[0];try{const s=+localStorage.getItem("tilawa-page");if(PN.includes(s))p0=s}catch(e){}
  fitRO.observe($("page"));try{document.fonts.ready.then(fit)}catch(e){}
  document.querySelectorAll(".sk").forEach(b=>b.onclick=()=>skin(b.dataset.s));skin("gold");
