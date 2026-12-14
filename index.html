@@ -124,7 +124,7 @@ textarea{display:none;width:100%;font:inherit;font-size:16px;padding:6px;border:
 @keyframes rise{from{opacity:0;transform:translateY(.25em);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
 .w.ok{color:var(--ink)}
 .w.pre{color:var(--muted)}
-.w.unk,.w.err,.w.skip,.w.miss,.w.fix,.w.hint,.w.help,.w.fgd{cursor:pointer}
+.w.cur,.w.unk,.w.err,.w.skip,.w.miss,.w.fix,.w.hint,.w.help,.w.fgd{cursor:pointer}
 #fgPop{position:fixed;z-index:60;background:var(--paper);border:1px solid var(--muted);border-radius:10px;padding:6px;display:flex;gap:6px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #fgPop button{font:600 15px "Noto Naskh Arabic",sans-serif;padding:8px 12px;border-radius:8px;border:0;color:#fff}
 .w.unk{color:var(--ink);text-decoration:underline dotted var(--muted);text-underline-offset:6px}
@@ -446,7 +446,7 @@ let stallT=null;
 /* a voice command said while it is still finding your place: stay on this page and do it (only in driving mode) */
 function findCmd(text,fin){if(!DRIVE||cur>=N)return false;const cm=isCmd("",text);if(!cm)return false;if(!fin)return true;
  FIND=false;findBtn();sBuf="";consumed=0;if(cm==="rep")repeatAyah();else if(cm==="ok")markCorrect();else if(cm==="beg")giveStart();else if(cm==="hint")giveHint();else forgot();return true}
-function onPartial(text){text=dropAnn(text);clearTimeout(stallT);if(ignore){ignLen=split(text).length;return}if(FIND){if(findCmd(text,false))return;seek(text,false);return}if(cur<N){process(text,false);
+let LASTT="";function onPartial(text){text=dropAnn(text);LASTT=text;clearTimeout(stallT);if(ignore){ignLen=split(text).length;return}if(FIND){if(findCmd(text,false))return;seek(text,false);return}if(cur<N){process(text,false);
  /* you paused: judge what was heard now instead of waiting for the end of the phrase */
  if(!KB)stallT=setTimeout(()=>{if(!ignore&&!FIND&&cur<N&&consumed<split(text).length)process(text,true,true)},900)}}
 let cmdT=0,cmdLen=0;
@@ -907,7 +907,11 @@ function fgView(){$("fgBtn").textContent=FORGIVE?"التسامح مع أخطاء
 $("fgBtn").onclick=()=>{FORGIVE=!FORGIVE;try{localStorage.setItem("tilawa-forgive",FORGIVE?"1":"0")}catch(e){}fgView()};
 const MARKS=new Set(["unk","err","skip","miss","fix","hint","help"]);
 function fgClose(){const o=$("fgPop");if(o)o.remove()}
-$("text").addEventListener("click",ev=>{const e=ev.target.closest(".w");if(!e)return;const i=+e.id.slice(1);/* a dotted, yellow or red word: tap to make it yellow or red yourself */if(!st[i]||!(MARKS.has(st[i].s)||st[i].fg))return;ev.stopPropagation();fgClose();if(st[i].o0==null)st[i].o0=st[i].s;
+$("text").addEventListener("click",ev=>{const e=ev.target.closest(".w");if(!e)return;const i=+e.id.slice(1);
+ /* stuck: tap the word it is waiting on (or a few words after it) to count it, and the words before it, as said correctly and move on */
+ if(st[i]&&st[i].s==="pend"&&i>=cur&&i<cur+12&&!FIND){ev.stopPropagation();fgClose();clearTimeout(fgT);clearTimeout(stallT);consumed=split(LASTT).length;wrongAt=-1;
+  while(cur<=i&&cur<N){st[cur].tries=0;st[cur].heard="";advance("ok")}$("heard").textContent="…";return}
+ /* a dotted, yellow or red word: tap to make it yellow or red yourself */if(!st[i]||!(MARKS.has(st[i].s)||st[i].fg))return;ev.stopPropagation();fgClose();if(st[i].o0==null)st[i].o0=st[i].s;
  const b=document.createElement("div");b.id="fgPop";
  b.innerHTML=`<button data-s="fix" style="background:var(--fix)">أصفر</button><button data-s="err" style="background:var(--bad)">أحمر</button>${st[i].fg?`<button data-s="${st[i].o0}" style="background:var(--muted)">كما كان</button>`:""}`;
  document.body.appendChild(b);const r=e.getBoundingClientRect();b.style.top=Math.max(4,r.top-b.offsetHeight-6)+"px";b.style.left=Math.max(4,Math.min(innerWidth-b.offsetWidth-4,r.left+r.width/2-b.offsetWidth/2))+"px";
