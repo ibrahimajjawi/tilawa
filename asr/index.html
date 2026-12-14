@@ -21,6 +21,10 @@ button.on{background:var(--acc);color:#fff;border-color:var(--acc)}#go{flex:1;fo
  <button data-m="tiny" class="on">صغير (أسرع، ٤٥ م.ب)</button>
  <button data-m="base">أساسي (أدق، ١٠٦ م.ب)</button>
 </div>
+<div class="row" id="ds">
+ <button data-d="auto" class="on">المحرّك: تلقائي</button>
+ <button data-d="cpu">المعالج فقط</button>
+</div>
 <div class="row"><button id="go">ابدأ</button></div>
 <div class="bar"><i id="pb"></i></div>
 <div id="st">اضغط «ابدأ».</div>
@@ -31,17 +35,28 @@ env.allowRemoteModels=false;env.allowLocalModels=true;env.localModelPath=new URL
 env.backends.onnx.wasm.wasmPaths=new URL('./lib/',location.href).href;env.useBrowserCache=true;env.backends.onnx.wasm.proxy=true;
 const $=id=>document.getElementById(id);
 let M="tiny",asr=null,asrM=null,dev="",running=false;
+let D="auto";try{D=localStorage.getItem("asr-dev")||"auto"}catch(e){}
+document.querySelectorAll("#ds button").forEach(b=>{b.classList.toggle("on",b.dataset.d===D);b.onclick=()=>{if(running)return;D=b.dataset.d;asr=null;try{localStorage.setItem("asr-dev",D)}catch(e){}document.querySelectorAll("#ds button").forEach(x=>x.classList.toggle("on",x===b))}});
 document.querySelectorAll("#ms button").forEach(b=>b.onclick=()=>{if(running)return;M=b.dataset.m;document.querySelectorAll("#ms button").forEach(x=>x.classList.toggle("on",x===b))});
 const st=s=>$("st").textContent=s;
 async function load(){
   if(asr&&asrM===M)return;asr=null;const t0=performance.now();const prog={};
   const cb=p=>{if(p.status==="progress"&&p.total){prog[p.file]=[p.loaded,p.total];let a=0,b=0;for(const[x,y]of Object.values(prog)){a+=x;b+=y}$("pb").style.width=(a/b*100)+"%";st(`جارٍ تحميل النموذج… ${(a/1e6).toFixed(0)} / ${(b/1e6).toFixed(0)} م.ب`)}};
-  const opt={dtype:{encoder_model:"q8",decoder_model_merged:"q8"},progress_callback:cb};
-  let ad=null;try{ad=navigator.gpu&&await Promise.race([navigator.gpu.requestAdapter(),sleep(3000)])}catch(e){}
-  if(ad){try{asr=await Promise.race([pipeline("automatic-speech-recognition",M,{...opt,device:"webgpu"}),sleep(45000).then(()=>{throw new Error("timeout")})]);await Promise.race([run(new Float32Array(SR)),sleep(30000).then(()=>{throw new Error("timeout")})]);dev="WebGPU"}catch(e){asr=null;GPUERR=String(e&&e.message||e).slice(0,80)}}
-  if(!asr){asr=await pipeline("automatic-speech-recognition",M,{...opt,device:"wasm"});dev="WASM"}
+  const q8={dtype:{encoder_model:"q8",decoder_model_merged:"q8"},progress_callback:cb};GPUERR="";
+  const timed=(p,ms)=>Promise.race([p,sleep(ms).then(()=>{throw new Error("انتهى الوقت")})]);
+  let ad=null;if(D!=="cpu"){try{ad=navigator.gpu&&await timed(navigator.gpu.requestAdapter(),3000)}catch(e){}}
+  if(ad){try{asr=await timed(pipeline("automatic-speech-recognition",M,{dtype:{encoder_model:"fp32",decoder_model_merged:"q8"},device:{encoder_model:"webgpu",decoder_model_merged:"wasm"},progress_callback:cb}),90000);
+      st("فحص سريع على آية معروفة…");const ck=selfCheck();let ok;
+      try{ok=await timed(ck,40000)}catch(e){st("الفحص بطيء… انتظر قليلًا");ok=false;await ck.catch(()=>{});GPUERR="بطيء جدًّا"} /* let the running check finish: the engine can't take new work until it does */
+      if(!ok){asr=null;GPUERR=GPUERR||"أعطى نتيجة خاطئة"}else dev="WebGPU"}
+    catch(e){asr=null;GPUERR=String(e&&e.message||e).slice(0,80)}}
+  if(!asr){asr=await pipeline("automatic-speech-recognition",M,{...q8,device:"wasm"});dev="WASM"}
   asrM=M;$("pb").style.width="100%";LOADMS=performance.now()-t0}
 let LOADMS=0,GPUERR="";
+/* a known verse (78:31 «إن للمتقين مفازا», reciter audio) must come out right, or this engine is not used */
+async function selfCheck(){const b=new DataView(await (await fetch("check.wav")).arrayBuffer());let o=12;while(String.fromCharCode(b.getUint8(o),b.getUint8(o+1),b.getUint8(o+2),b.getUint8(o+3))!=="data")o+=8+b.getUint32(o+4,true);
+  const n=b.getUint32(o+4,true)/2,a=new Float32Array(n);for(let i=0;i<n;i++)a[i]=b.getInt16(o+8+2*i,true)/32768;
+  const t=(await run(a)).replace(/[\u064B-\u065F\u0670]/g,"");return t.includes("مفاز")&&t.includes("للمتقين")}
 async function run(a){const g={max_new_tokens:Math.min(440,Math.ceil(a.length/SR*7)+6)};try{return (await asr(a,{...g,language:"arabic",task:"transcribe"})).text}catch(e){return (await asr(a,g)).text}}
 /* microphone → 16 kHz mono samples */
 const SR=16000,BUF=new Float32Array(SR*900);let N=0,ctx,src,proc,stream,rms=[];
