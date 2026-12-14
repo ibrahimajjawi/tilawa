@@ -238,10 +238,11 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
 <p>الاستعاذة والبسملة في أول القراءة لا تُحسبان، وإعادة الكلمة التي قبلها لا تُعدّ خطأ. وإن عُدّت كلمة قرأتها صحيحة خطأً، فاضغط «إظهار ما يسمعه الجهاز» أسفل الصفحة، وانظر ما كُتب في مربع «سُمع».</p>
 <p>أوامر بالصوت بالعربية (وهي أنسب للجوال): «الآية التالية»، «ساعدني» أو «تلميح»، «صحيح»، «البداية». وبالإنجليزية: «repeat the verse» تقرأ عليك الآية التي أنت فيها من أولها لتعيدها، و«tell me the next verse» تقرأ عليك بقية الآية ثم تسمع إعادتك وتتحقّق منها. والآيات والتلميحات تُقرأ بصوت الشيخ ياسر الدوسري.</p></div>
 <details class="srs logx" id="logx"><summary><span class="t">سجل القراءة<small id="logMeta"></small></span><span class="chev">⌄</span></summary><div class="inner" id="logBody"></div></details>
-<div class="row" style="margin-top:14px"><button class="btn" id="infoBtn">ما الذي يكتشفه التسميع وما لا يكتشفه؟</button><button class="btn" id="heardBtn">إظهار ما يسمعه الجهاز</button><button class="btn" id="fgBtn"></button></div>
+<div class="row" style="margin-top:14px"><button class="btn" id="infoBtn">ما الذي يكتشفه التسميع وما لا يكتشفه؟</button><button class="btn" id="heardBtn">إظهار ما يسمعه الجهاز</button><button class="btn" id="fgBtn"></button><button class="btn" id="asrBtn"></button></div>
 <div class="dbg" id="drawer" hidden><div class="drw" role="dialog" aria-modal="true"><div class="dhead"><b id="dTitle"></b><button class="btn" id="dClose" aria-label="إغلاق">✕</button></div><div id="dBody"><div class="pages" id="pages"></div><div id="dInfo"></div></div></div></div>
 </div>
 
+<script src="asr/qasr.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -303,7 +304,12 @@ function same(h,t){const shd=/\u0651[\u064B-\u0650\u0652]*$/.test(String(t).trim
  /* final ي dropped in the rasm (تَرَنِ، فَارْهَبُونِ، يَهْدِيَنِ) but pronounced, so the recognizer writes it */
  if(/ن$/.test(t)&&(h===t+"ي"||h===t.slice(0,-1)+"اني"))return true;
  if(t.length>=3&&/ا$/.test(t)&&(h===t.slice(0,-1)||h===t.slice(0,-1)+"ن"||h===t.slice(0,-1)+"ه"))return true;if(t.length<5)return false;
- if(h==="و"+t||t==="و"+h||h==="ف"+t||t==="ف"+h)return false;return lev(h,t)<=1&&softEdit(h,t)}
+ if(h==="و"+t||t==="و"+h||h==="ف"+t||t==="ف"+h)return false;
+ /* the Quran model's slips are one letter (وَكَوَاعِبَ → «وتواعب»): let them pass, except where one letter is a real memorization slip:
+    the last two letters (عليكم/عليهم، يعملون/يعملوا) and the person letter of a verb at the start (يشعرون/تشعرون) */
+ if(QON()&&h.length>=4&&lev(h,t)<=1){let k=0;while(k<h.length&&k<t.length&&h[k]===t[k])k++;let e=0;while(e<h.length&&e<t.length&&h[h.length-1-e]===t[t.length-1-e])e++;
+  const pers=k<=1&&/[يتنا]/.test(t[k]||"")&&/[يتنا]/.test(h[k]||"");if(e>=2&&!pers)return true}
+ return lev(h,t)<=1&&softEdit(h,t)}
 let PAGES={};
 /* King Fahd Complex mushaf font (QCF v1): one font per page, glyph codes per word in qpc.json (same order as the page's tokens) */
 let QP=null,QL=null;const QF={};
@@ -684,6 +690,7 @@ let WL=null;async function wake(on){try{if(on){if(!WL&&navigator.wakeLock){WL=aw
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&running)wake(true)});
 function start(){wake(true);audioUnlock();aelUnlock();if(cur>=N)reset();if(KB){kbMode();return}
  if(DICT){STARTING=true;DICT.start().catch(e=>{running=false;STARTING=false;btn();if(!navigator.onLine){NETWANT=true;netUI();return}$("msg").textContent=String(e&&e.message||e).includes("not_granted")?"لم تسمح باستعمال الميكروفون.":"تعذّر تشغيل الإملاء، فاضغط «ابحث بالتلاوة» مرة أخرى."});running=true;btn();setTimeout(announce,300);return}
+ if(QON()){qStart();return}
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){kbMode();return}
  rec=new SR();rec.lang="ar-SA";rec.continuous=true;rec.interimResults=true;
  rec.onresult=e=>{rawLog(e);for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)onFinal(r[0].transcript);else onPartial(r[0].transcript)}};
@@ -696,7 +703,15 @@ window.addEventListener("offline",()=>{if(running){NETWANT=true;stop()}netUI()})
 window.addEventListener("online",()=>{netUI();let dirty=0;try{dirty=+localStorage.getItem("tilawa-dirty")||0}catch(e){}if(!srReady)srStart();else if(dirty)srSave();
  if(NETWANT&&!running){NETWANT=false;$("msg").textContent="عاد الاتصال، أكمل من حيث توقفت.";start()}});
 setTimeout(netUI,500);
-function stop(){running=false;STARTING=false;btn();wake(false);if(DICT){DICT.stop().catch(()=>{});return}try{rec&&rec.stop()}catch(_){}}
+/* the Quran-trained model: same flow as Apple's dictation (a phrase grows, then is final once you pause) */
+function qEv(t,i,fin){const r=[];r[i]={0:{transcript:t},isFinal:fin};return{resultIndex:i,results:r}}
+function qStart(){STARTING=true;running=true;btn();
+ QASR.start({partial:(t,i)=>{if(!running)return;rawLog(qEv(t,i,false));onPartial(t)},final:(t,i)=>{if(!running)return;rawLog(qEv(t,i,true));onFinal(t)},
+  started:()=>{rawMark("S");rawMark("Q:"+QASR.dev);micOn();try{localStorage.setItem("tilawa-qdl","1")}catch(e){};$("msg").textContent=""},
+  status:m=>{$("msg").textContent=m},
+  fail:e=>{QFAIL=true;running=false;STARTING=false;btn();$("msg").textContent=/not.?allowed|permission/i.test(e)?"لم تسمح باستعمال الميكروفون.":"تعذّر تشغيل نموذج القرآن ("+e+")، فرجعتُ إلى إملاء آبل لهذه الجلسة؛ اضغط «ابحث بالتلاوة» مرة أخرى."}});
+ setTimeout(announce,300)}
+function stop(){running=false;STARTING=false;btn();wake(false);if(window.QASR&&QASR.live)QASR.stop();if(DICT){DICT.stop().catch(()=>{});return}try{rec&&rec.stop()}catch(_){}}
 function load(){try{return JSON.parse(localStorage.getItem("tilawa-p"+PG)||"{}")}catch(e){return{}}}
 
 /* ===== spaced repetition (FSRS, the scheduler modern Anki uses) ===== */
@@ -958,6 +973,13 @@ function closeDrawer(){$("drawer").hidden=true}
 /* the box with what the recognizer heard: off by default, for when a correct word is marked wrong */
 function heardView(on){$("heard").classList.toggle("off",!on);$("heardBtn").textContent=on?"إخفاء ما يسمعه الجهاز":"إظهار ما يسمعه الجهاز";try{localStorage.setItem("tilawa-heard",on?"1":"")}catch(e){}}
 let FORGIVE=(()=>{try{const v=localStorage.getItem("tilawa-forgive");if(v!=null)return v==="1"}catch(e){}return !/Chrome\//.test(navigator.userAgent)})();
+/* which recognizer listens: the Quran-trained model on the phone (default where the phone has WebGPU) or Apple's dictation */
+let QMODE=(()=>{try{const v=localStorage.getItem("tilawa-asr");if(v)return v}catch(e){}return navigator.gpu?"q":"a"})(),QFAIL=false;
+function QON(){try{return QMODE==="q"&&!QFAIL&&!!window.QASR&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)}catch(e){return false}}
+function asrView(){$("asrBtn").textContent=QMODE==="q"?"التعرّف على التلاوة: نموذج القرآن (ترتيل)":"التعرّف على التلاوة: إملاء آبل"}asrView();
+$("asrBtn").onclick=()=>{if(running)stop();QMODE=QMODE==="q"?"a":"q";QFAIL=false;try{localStorage.setItem("tilawa-asr",QMODE)}catch(e){}asrView()};
+/* once the model has been downloaded, get it ready in the background so the first tap starts quickly */
+try{if(QON()&&localStorage.getItem("tilawa-qdl"))setTimeout(()=>QASR.load().catch(()=>{}),2500)}catch(e){}
 function fgView(){$("fgBtn").textContent=FORGIVE?"التسامح مع أخطاء السماع: مُفعَّل":"التسامح مع أخطاء السماع: مُطفأ"}fgView();
 $("fgBtn").onclick=()=>{FORGIVE=!FORGIVE;try{localStorage.setItem("tilawa-forgive",FORGIVE?"1":"0")}catch(e){}fgView()};
 const MARKS=new Set(["unk","err","skip","miss","fix","hint","help"]);

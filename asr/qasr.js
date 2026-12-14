@@ -1,0 +1,70 @@
+/* Quran-trained recognizer (Tarteel's whisper-base-ar-quran) running on the phone.
+   QASR.start({partial, final, started, status, fail}) must be called straight from a tap:
+   iPhone Safari only runs audio that was started inside the tap, before any await.
+   partial(text) = words of the phrase being recited so far; final(text) = the phrase, once you pause.
+   Facts behind the choices are in the project notes (tilawa-asr-notes.md). */
+(function(){
+const BASE=new URL("asr/",document.baseURI).href,SR=16000,MODEL="base";
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const timed=(p,ms)=>Promise.race([p,sleep(ms).then(()=>{throw new Error("انتهى الوقت")})]);
+let asr=null,loading=null,dev="",err="",ctx=null,src=null,proc=null,stream=null,live=0;
+const BUF=new Float32Array(SR*900);let N=0,rms=[];
+
+async function run(a){const g={max_new_tokens:Math.min(440,Math.ceil(a.length/SR*7)+6)};
+  try{return (await asr(a,{...g,language:"arabic",task:"transcribe"})).text}catch(e){return (await asr(a,g)).text}}
+/* a known verse (78:31 «إن للمتقين مفازا») must come out right, or that engine is not used */
+async function selfCheck(){const b=new DataView(await (await fetch(BASE+"check.wav")).arrayBuffer());let o=12;
+  while(String.fromCharCode(b.getUint8(o),b.getUint8(o+1),b.getUint8(o+2),b.getUint8(o+3))!=="data")o+=8+b.getUint32(o+4,true);
+  const n=b.getUint32(o+4,true)/2,a=new Float32Array(n);for(let i=0;i<n;i++)a[i]=b.getInt16(o+8+2*i,true)/32768;
+  const t=(await run(a)).replace(/[ً-ٰٟ]/g,"");return t.includes("مفاز")&&t.includes("للمتقين")}
+
+/* downloads the model once (the browser keeps it), then checks it on the known verse */
+function load(prog){if(asr)return Promise.resolve();if(loading)return loading;
+ loading=(async()=>{const {pipeline,env}=await import(BASE+"lib/transformers.min.js");
+  env.allowRemoteModels=false;env.allowLocalModels=true;env.localModelPath=BASE+"models/";env.backends.onnx.wasm.wasmPaths=BASE+"lib/";env.useBrowserCache=true;env.backends.onnx.wasm.proxy=true;
+  const pr={};const cb=p=>{if(p.status==="progress"&&p.total){pr[p.file]=[p.loaded,p.total];let a=0,b=0;for(const[x,y]of Object.values(pr)){a+=x;b+=y}prog&&prog(a,b)}};
+  let ad=null;try{ad=navigator.gpu&&await timed(navigator.gpu.requestAdapter(),3000)}catch(e){}
+  /* 8-bit weights give junk on the iPhone's GPU: the audio half runs full-precision on the GPU, the text half 8-bit on the processor */
+  if(ad){try{asr=await timed(pipeline("automatic-speech-recognition",MODEL,{dtype:{encoder_model:"fp32",decoder_model_merged:"q8"},device:{encoder_model:"webgpu",decoder_model_merged:"wasm"},progress_callback:cb}),180000);
+      const ck=selfCheck();let ok;try{ok=await timed(ck,40000)}catch(e){ok=false;await ck.catch(()=>{});err="بطيء"}
+      if(!ok){asr=null;err=err||"نتيجة خاطئة"}else dev="WebGPU"}catch(e){asr=null;err=String(e&&e.message||e).slice(0,80)}}
+  if(!asr){asr=await pipeline("automatic-speech-recognition",MODEL,{dtype:{encoder_model:"q8",decoder_model_merged:"q8"},device:"wasm",progress_callback:cb});dev="WASM"}
+ })();
+ loading.catch(()=>{loading=null});return loading}
+
+function stopMic(){try{proc&&proc.disconnect();src&&src.disconnect()}catch(e){}try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}try{ctx&&ctx.close()}catch(e){}proc=src=stream=ctx=null}
+async function mic(){stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+ if(!ctx||ctx.state==="closed")ctx=new (window.AudioContext||window.webkitAudioContext)();try{await ctx.resume()}catch(e){}
+ src=ctx.createMediaStreamSource(stream);proc=ctx.createScriptProcessor(4096,1,1);const r=ctx.sampleRate/SR;let carry=0;N=0;rms=[];
+ proc.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);let s=0;for(let i=0;i<x.length;i++)s+=x[i]*x[i];
+  let p=carry;while(p<x.length&&N<BUF.length){const i=Math.floor(p),f=p-i,b=i+1<x.length?x[i+1]:x[i];BUF[N++]=x[i]*(1-f)+b*f;p+=r}carry=p-x.length;
+  rms.push([N,Math.sqrt(s/x.length)]);if(rms.length>4000)rms.splice(0,1000);if(N>=BUF.length-SR*30){/* 15 min: start the buffer over */BUF.copyWithin(0,N-SR*30,N);const d=N-SR*30;N=SR*30;rms=rms.map(([n,v])=>[n-d,v]).filter(([n])=>n>0);SEG=Math.max(0,SEG-d)}};
+ src.connect(proc);proc.connect(ctx.destination)}
+/* quiet = under 8% of the loud level of this recording */
+function quietLevel(){const v=rms.map(x=>x[1]).sort((a,b)=>a-b);return Math.max(0.004,(v[Math.floor(v.length*0.9)]||0)*0.08)}
+/* the latest pause (≥0.45 s of quiet) at least 2 s into the phrase: [start, end] */
+function lastPause(seg,end){if(rms.length<10)return null;const th=quietLevel();let best=null,run_=null;
+ for(const[n,r]of rms){if(n<=seg+2*SR||n>end)continue;if(r<th){if(!run_)run_=[n,n];run_[1]=n}else{if(run_&&run_[1]-run_[0]>=0.45*SR)best=run_;run_=null}}return best}
+function tailQuiet(end){const th=quietLevel();let q=0;for(let k=rms.length-1;k>=0&&rms[k][0]>end-SR;k--){if(rms[k][1]<th)q=end-rms[k][0];else break}return q/SR}
+const words=t=>t.trim().split(/\s+/).filter(Boolean);
+let SEG=0;
+async function loop(id,cb){SEG=0;let last="",idx=0;
+ while(live===id){const end=N,len=(end-SEG)/SR;if(len<1){await sleep(120);continue}
+  const pz=lastPause(SEG,end);
+  if(pz||len>=14){let cut;if(pz)cut=Math.round((pz[0]+pz[1])/2);else{/* no pause for 14 s: cut at the quietest moment of the last 3 s */let qr=1e9;cut=end;for(const[n,r]of rms)if(n>end-3*SR&&n<=end&&r<qr){qr=r;cut=n}}
+   const txt=(await run(BUF.slice(SEG,cut))).trim();if(live!==id)return;SEG=cut;last="";if(txt)cb.final(txt,idx++);await sleep(20);continue}
+  /* a phrase still being recited: pass on its words, holding back the last one unless you have gone quiet (it may be cut in half) */
+  const txt=(await run(BUF.slice(SEG,end))).trim();if(live!==id)return;
+  let w=words(txt);if(tailQuiet(end)<0.25)w=w.slice(0,-1);const out=w.join(" ");if(out&&out!==last){last=out;cb.partial(out,idx)}
+  await sleep(40)}}
+
+window.QASR={
+ get dev(){return dev},get err(){return err},get ready(){return !!asr},get live(){return !!live},load,
+ /* call straight from the tap */
+ start(cb){const id=++live;try{if(!ctx||ctx.state==="closed")ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}
+  (async()=>{try{if(!asr){cb.status&&cb.status("جارٍ تحميل نموذج القرآن…");await load((a,b)=>cb.status&&cb.status(`جارٍ تحميل نموذج القرآن (مرة واحدة فقط)… ${(a/1e6).toFixed(0)} / ${(b/1e6).toFixed(0)} م.ب`))}
+    if(live!==id)return;await mic();if(live!==id){stopMic();return}cb.started&&cb.started();await loop(id,cb)}
+   catch(e){if(live===id){live=0;stopMic();cb.fail&&cb.fail(String(e&&e.message||e))}}})()},
+ stop(){live=0;stopMic()}
+};
+})();
