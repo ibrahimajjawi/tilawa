@@ -1007,7 +1007,7 @@ function QON(){try{return QMODE==="q"&&!QFAIL&&!!window.QASR&&!!(navigator.media
 function asrView(){$("asrBtn").textContent=QMODE==="q"?"التعرّف على التلاوة: نموذج القرآن (ترتيل)":"التعرّف على التلاوة: إملاء آبل";}asrView();
 $("asrBtn").onclick=()=>{if(running)stop();QMODE=QMODE==="q"?"a":"q";QFAIL=false;try{localStorage.setItem("tilawa-asr",QMODE)}catch(e){}asrView()};
 /* once the model has been downloaded, get it ready in the background so the first tap starts quickly */
-/* (after the update check at 1.2 s, so a fixed version can load before the model does; v11) */
+/* (after the update check at 1.2 s, so a fixed version can load before the model does; v11b) */
 try{if(QON()&&localStorage.getItem("tilawa-qdl"))setTimeout(()=>{if(!sessionStorage.getItem("tilawa-upd-now"))QASR.load().catch(()=>{})},6000)}catch(e){}
 {const m=$("msg");let t=null;const ph=()=>matchMedia("(max-width:600px)").matches;
  const arm=()=>{clearTimeout(t);const n=m.textContent.trim().length;if(n&&n<140&&ph())t=setTimeout(()=>{m.textContent=""},9000)};
@@ -1022,7 +1022,7 @@ $("text").addEventListener("click",ev=>{const e=ev.target.closest(".w");if(!e)re
  /* stuck: tap the word it is waiting on (or a few words after it) to count it, and the words before it, as said correctly and move on */
  if(st[i]&&st[i].s==="pend"&&i>=cur&&i<cur+12&&!FIND){ev.stopPropagation();fgClose();clearTimeout(fgT);clearTimeout(stallT);consumed=split(LASTT).length;wrongAt=-1;
   while(cur<=i&&cur<N){st[cur].tries=0;st[cur].heard="";advance("ok")}$("heard").textContent="…";return}
- /* a dotted, yellow or red word: tap to make it yellow or red yourself */if(!st[i]||!(MARKS.has(st[i].s)||st[i].fg))return;ev.stopPropagation();fgClose();if(st[i].o0==null)st[i].o0=st[i].s;
+ /* any word already recited (plain, dotted, yellow or red): tap to make it yellow or red yourself */if(!st[i]||st[i].s==="pend"||st[i].s==="pre")return;ev.stopPropagation();fgClose();if(st[i].o0==null)st[i].o0=st[i].s;
  const b=document.createElement("div");b.id="fgPop";
  b.innerHTML=`<button data-s="fix" style="background:var(--fix)">أصفر</button><button data-s="err" style="background:var(--bad)">أحمر</button><button data-s="ok" style="background:var(--paper);color:var(--ink);border:1px solid var(--line)">بلا لون</button>${st[i].fg?`<button data-s="${st[i].o0}" style="background:var(--muted)">كما كان</button>`:""}`;
  document.body.appendChild(b);const r=e.getBoundingClientRect();b.style.top=Math.max(4,r.top-b.offsetHeight-6)+"px";b.style.left=Math.max(4,Math.min(innerWidth-b.offsetWidth-4,r.left+r.width/2-b.offsetWidth/2))+"px";
