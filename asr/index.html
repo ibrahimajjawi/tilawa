@@ -61,7 +61,7 @@ async function run(a){const g={max_new_tokens:Math.min(440,Math.ceil(a.length/SR
 /* microphone → 16 kHz mono samples */
 const SR=16000,BUF=new Float32Array(SR*900);let N=0,ctx,src,proc,stream,rms=[];
 async function mic(){stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-  ctx=new (window.AudioContext||window.webkitAudioContext)();src=ctx.createMediaStreamSource(stream);proc=ctx.createScriptProcessor(4096,1,1);
+  if(!ctx||ctx.state==="closed")ctx=new (window.AudioContext||window.webkitAudioContext)();try{await ctx.resume()}catch(e){}src=ctx.createMediaStreamSource(stream);proc=ctx.createScriptProcessor(4096,1,1);
   const r=ctx.sampleRate/SR;let carry=0;
   proc.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);let s=0;for(let i=0;i<x.length;i++)s+=x[i]*x[i];
     let p=carry;while(p<x.length&&N<BUF.length){const i=Math.floor(p),f=p-i,b=i+1<x.length?x[i+1]:x[i];BUF[N++]=x[i]*(1-f)+b*f;p+=r}carry=p-x.length;
@@ -73,8 +73,9 @@ let finals=[],passes=[];
 /* newest on top, so nothing needs scrolling while reciting */
 function show(interim){$("out").innerHTML=(interim?`<div class="i">${esc(interim)}</div>`:"")+finals.slice().reverse().map(t=>`<div>${esc(t)}</div>`).join("")}
 const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+function level(){const r=rms.slice(-12);return r.length?Math.max(...r.map(x=>x[1])):0}
 function stats(len,dt){passes.push(dt);const avg=passes.reduce((a,b)=>a+b,0)/passes.length;
-  st(`النموذج: ${M==="tiny"?"صغير":"أساسي"} · المحرّك: ${dev}${GPUERR?" (WebGPU: "+GPUERR+")":""} · التحميل: ${(LOADMS/1000).toFixed(1)} ث\nآخر مرور: ${(dt/1000).toFixed(1)} ث لصوت طوله ${len.toFixed(1)} ث · المتوسط: ${(avg/1000).toFixed(1)} ث · عدد المرّات: ${passes.length}`)}
+  st(`النموذج: ${M==="tiny"?"صغير":"أساسي"} · المحرّك: ${dev}${GPUERR?" (WebGPU: "+GPUERR+")":""} · التحميل: ${(LOADMS/1000).toFixed(1)} ث\nآخر مرور: ${(dt/1000).toFixed(1)} ث لصوت طوله ${len.toFixed(1)} ث · المتوسط: ${(avg/1000).toFixed(1)} ث · عدد المرّات: ${passes.length}\nمستوى الصوت: ${"▮".repeat(Math.min(20,Math.round(level()*200)))||"— لا صوت! —"} · حالة الصوت: ${ctx?ctx.state:"?"}`)}
 /* the latest pause (≥0.45 s of quiet) at least 2 s into the segment: [start, end] sample indexes */
 function lastPause(seg,end){if(rms.length<10)return null;const v=rms.map(x=>x[1]).sort((a,b)=>a-b),loud=v[Math.floor(v.length*0.9)],th=Math.max(0.004,loud*0.08);
   let best=null,run=null;for(const[n,r]of rms){if(n<=seg+2*SR||n>end)continue;if(r<th){if(!run)run=[n,n];run[1]=n}else{if(run&&run[1]-run[0]>=0.45*SR)best=run;run=null}}
@@ -88,6 +89,7 @@ async function loop(){let seg=0;
     const t=performance.now();const txt=(await run(BUF.slice(seg,end))).trim();stats(len,performance.now()-t);show(txt);await sleep(40)}
 }
 $("go").onclick=async()=>{
+  if(!running){try{if(!ctx||ctx.state==="closed")ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}} /* must happen inside the tap, before any await */
   if(running){running=false;stopMic();$("go").textContent="ابدأ";$("go").classList.remove("stop");return}
   try{$("go").disabled=true;await load();await mic();N=0;rms=[];finals=[];passes=[];running=true;$("go").disabled=false;$("go").textContent="أوقف";$("go").classList.add("stop");
     st(`جاهز (${dev}). اقرأ الآن…`);loop()}
