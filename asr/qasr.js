@@ -39,7 +39,10 @@ function load(prog){if(asr)return Promise.resolve();if(loading)return loading;
   const CFG={gpu2:{dtype:{encoder_model:"fp32",decoder_model_merged:"q4"},device:"webgpu"},
              gpu1:{dtype:{encoder_model:"fp32",decoder_model_merged:"q8"},device:{encoder_model:"webgpu",decoder_model_merged:"wasm"}}};
   let pref="";try{pref=localStorage.getItem("qasr-cfg")||""}catch(e){}
-  const order=ad?(pref==="gpu1"?["gpu1"]:pref==="wasm"?[]:["gpu2","gpu1"]):[];
+  /* gpu2 crashed Safari on his iPhone (Dec 14: "A problem repeatedly occurred") — too much memory with both halves on the graphics chip. Not used; its downloaded file is deleted. */
+  try{const c=await caches.open("transformers-cache");for(const r of await c.keys())if(/decoder_model_merged_q4\.onnx/.test(r.url))await c.delete(r)}catch(e){}
+  if(pref==="gpu2")pref="";
+  const order=ad?(pref==="wasm"?[]:["gpu1"]):[];
   for(const k of order){try{asr=await timed(pipeline("automatic-speech-recognition",MODEL,{...CFG[k],progress_callback:cb}),240000);
       /* right words on a known verse, twice; the second time also says how fast it is */
       const ck=(async()=>{if(!await selfCheck())return false;const t=performance.now();const ok=await selfCheck();return ok?performance.now()-t:false})();let res;

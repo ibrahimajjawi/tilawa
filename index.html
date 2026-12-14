@@ -256,7 +256,7 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
 <div class="dbg" id="drawer" hidden><div class="drw" role="dialog" aria-modal="true"><div class="dhead"><b id="dTitle"></b><button class="btn" id="dClose" aria-label="إغلاق">✕</button></div><div id="dBody"><div class="pages" id="pages"></div><div id="dInfo"></div></div></div></div>
 </div>
 
-<script src="asr/qasr.js?v=6"></script>
+<script src="asr/qasr.js?v=7"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -1007,7 +1007,8 @@ function QON(){try{return QMODE==="q"&&!QFAIL&&!!window.QASR&&!!(navigator.media
 function asrView(){$("asrBtn").textContent=QMODE==="q"?"التعرّف على التلاوة: نموذج القرآن (ترتيل)":"التعرّف على التلاوة: إملاء آبل"}asrView();
 $("asrBtn").onclick=()=>{if(running)stop();QMODE=QMODE==="q"?"a":"q";QFAIL=false;try{localStorage.setItem("tilawa-asr",QMODE)}catch(e){}asrView()};
 /* once the model has been downloaded, get it ready in the background so the first tap starts quickly */
-try{if(QON()&&localStorage.getItem("tilawa-qdl"))setTimeout(()=>QASR.load().catch(()=>{}),2500)}catch(e){}
+/* (after the update check at 1.2 s, so a fixed version can load before the model does) */
+try{if(QON()&&localStorage.getItem("tilawa-qdl"))setTimeout(()=>{if(!sessionStorage.getItem("tilawa-upd-now"))QASR.load().catch(()=>{})},6000)}catch(e){}
 {const m=$("msg");let t=null;const ph=()=>matchMedia("(max-width:600px)").matches;
  const arm=()=>{clearTimeout(t);const n=m.textContent.trim().length;if(n&&n<140&&ph())t=setTimeout(()=>{m.textContent=""},9000)};
  new MutationObserver(arm).observe(m,{childList:true,characterData:true,subtree:true});
