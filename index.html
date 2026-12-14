@@ -252,11 +252,11 @@ summary{cursor:pointer;color:var(--frame);font-weight:600}
 <p>الاستعاذة والبسملة في أول القراءة لا تُحسبان، وإعادة الكلمة التي قبلها لا تُعدّ خطأ. وإن عُدّت كلمة قرأتها صحيحة خطأً، فاضغط «إظهار ما يسمعه الجهاز» أسفل الصفحة، وانظر ما كُتب في مربع «سُمع».</p>
 <p>أوامر بالصوت بالعربية (وهي أنسب للجوال): «الآية التالية»، «تلميح»، «صحيح»، «البداية». وبالإنجليزية: «repeat the verse» تقرأ عليك الآية التي أنت فيها من أولها لتعيدها، و«tell me the next verse» تقرأ عليك بقية الآية ثم تسمع إعادتك وتتحقّق منها. والآيات والتلميحات تُقرأ بصوت الشيخ ياسر الدوسري.</p></div>
 <details class="srs logx" id="logx"><summary><span class="t">سجل القراءة<small id="logMeta"></small></span><span class="chev">⌄</span></summary><div class="inner" id="logBody"></div></details>
-<div class="row" style="margin-top:14px"><button class="btn" id="infoBtn">ما الذي يكتشفه التسميع وما لا يكتشفه؟</button><button class="btn" id="heardBtn">إظهار ما يسمعه الجهاز</button><button class="btn" id="fgBtn"></button><button class="btn" id="asrBtn"></button><button class="btn" id="qszBtn"></button></div>
+<div class="row" style="margin-top:14px"><button class="btn" id="infoBtn">ما الذي يكتشفه التسميع وما لا يكتشفه؟</button><button class="btn" id="heardBtn">إظهار ما يسمعه الجهاز</button><button class="btn" id="fgBtn"></button><button class="btn" id="asrBtn"></button></div>
 <div class="dbg" id="drawer" hidden><div class="drw" role="dialog" aria-modal="true"><div class="dhead"><b id="dTitle"></b><button class="btn" id="dClose" aria-label="إغلاق">✕</button></div><div id="dBody"><div class="pages" id="pages"></div><div id="dInfo"></div></div></div></div>
 </div>
 
-<script src="asr/qasr.js?v=9"></script>
+<script src="asr/qasr.js?v=10"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -1004,14 +1004,10 @@ let FORGIVE=(()=>{try{const v=localStorage.getItem("tilawa-forgive");if(v!=null)
 /* which recognizer listens: the Quran-trained model on the phone (default where the phone has WebGPU) or Apple's dictation */
 let QMODE=(()=>{try{const v=localStorage.getItem("tilawa-asr");if(v)return v}catch(e){}return navigator.gpu?"q":"a"})(),QFAIL=false;
 function QON(){try{return QMODE==="q"&&!QFAIL&&!!window.QASR&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)}catch(e){return false}}
-function asrView(){$("asrBtn").textContent=QMODE==="q"?"التعرّف على التلاوة: نموذج القرآن (ترتيل)":"التعرّف على التلاوة: إملاء آبل";
- /* the Quran model in two sizes: «دقيق» (base) or «سريع» (tiny: faster, a few more one-letter slips, which the app mostly forgives) */
- const b=$("qszBtn");b.hidden=QMODE!=="q"||!window.QASR;if(window.QASR)b.textContent=QASR.model==="tiny"?"النموذج: سريع":"النموذج: دقيق"}asrView();
-$("qszBtn").onclick=async()=>{if(running)stop();const m=QASR.model==="tiny"?"base":"tiny";await QASR.setModel(m);asrView();
- $("msg").textContent=m==="tiny"?"النموذج السريع: يُحمَّل مرة واحدة (نحو ٤٥ م.ب) عند أول تلاوة.":"النموذج الدقيق: جاهز عند أول تلاوة."};
+function asrView(){$("asrBtn").textContent=QMODE==="q"?"التعرّف على التلاوة: نموذج القرآن (ترتيل)":"التعرّف على التلاوة: إملاء آبل";}asrView();
 $("asrBtn").onclick=()=>{if(running)stop();QMODE=QMODE==="q"?"a":"q";QFAIL=false;try{localStorage.setItem("tilawa-asr",QMODE)}catch(e){}asrView()};
 /* once the model has been downloaded, get it ready in the background so the first tap starts quickly */
-/* (after the update check at 1.2 s, so a fixed version can load before the model does; v9) */
+/* (after the update check at 1.2 s, so a fixed version can load before the model does; v10) */
 try{if(QON()&&localStorage.getItem("tilawa-qdl"))setTimeout(()=>{if(!sessionStorage.getItem("tilawa-upd-now"))QASR.load().catch(()=>{})},6000)}catch(e){}
 {const m=$("msg");let t=null;const ph=()=>matchMedia("(max-width:600px)").matches;
  const arm=()=>{clearTimeout(t);const n=m.textContent.trim().length;if(n&&n<140&&ph())t=setTimeout(()=>{m.textContent=""},9000)};

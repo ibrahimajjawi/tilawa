@@ -4,8 +4,8 @@
    partial(text) = words of the phrase being recited so far; final(text) = the phrase, once you pause.
    Facts behind the choices are in the project notes (tilawa-asr-notes.md). */
 (function(){
-/* model size: "base" = accurate (default), "tiny" = fast (a quarter the size, a few more one-letter slips) */
-let MODEL=(()=>{try{return localStorage.getItem("tilawa-qsize")==="tiny"?"tiny":"base"}catch(e){return "base"}})();
+/* the fast ("tiny") model only — his choice, Dec 14: the accurate "base" one was too slow on the phone. Its files stay on the site but are not used. */
+const MODEL="tiny";
 const BASE=new URL("asr/",document.baseURI).href,SR=16000,SPLIT={"decoder_model_merged_q4.onnx":123444346};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const timed=(p,ms)=>Promise.race([p,sleep(ms).then(()=>{throw new Error("انتهى الوقت")})]);
@@ -34,6 +34,7 @@ function load(prog){if(asr)return Promise.resolve();if(loading)return loading;
       const blob=new Blob(parts);await c.put(k,new Response(blob,{headers:{"content-length":String(blob.size)}}));return c.match(k)},
     async put(k,r){const c=await caches.open("transformers-cache");await c.put(k,r)}};
   const pr={};const cb=p=>{if(p.status==="progress"&&p.total){pr[p.file]=[p.loaded,p.total];let a=0,b=0;for(const[x,y]of Object.values(pr)){a+=x;b+=y}prog&&prog(a,b)}};
+  try{const c=await caches.open("transformers-cache");for(const r of await c.keys())if(/\/models\/base\//.test(r.url))await c.delete(r)}catch(e){}
   let ad=null;try{ad=navigator.gpu&&await timed(navigator.gpu.requestAdapter(),3000)}catch(e){}
   /* engines to try, fastest first (the one that worked last time is remembered, so a slower phone doesn't re-download every time):
      gpu2 = whole model on the graphics chip (audio half full precision, text half 4-bit with a half-precision word table);
@@ -101,13 +102,6 @@ async function loop(id,cb){SEG=N+Math.round(0.6*SR);/* skip the start beep */let
 
 window.QASR={
  get dev(){return dev},get model(){return MODEL},
- /* switch between "base" and "tiny": the loaded model is let go (only one in memory at a time) and the new one loads on the next start */
- async setModel(m){m=m==="tiny"?"tiny":"base";if(m===MODEL)return;try{localStorage.setItem("tilawa-qsize",m)}catch(e){}MODEL=m;live=0;stopMic();const old=asr;asr=null;loading=null;dev="";err="";CHECKMS=0;PT=[];try{old&&await old.dispose()}catch(e){}},get err(){return err},get checkMs(){return CHECKMS},get avg(){return PT.length?Math.round(PT.reduce((a,b)=>a+b,0)/PT.length):0},get ready(){return !!asr},get live(){return !!live},load,
- /* call straight from the tap */
- start(cb){const id=++live;try{if(!ctx||ctx.state==="closed")ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}
-  (async()=>{try{if(!asr){cb.status&&cb.status("جارٍ تحميل نموذج القرآن…");await load((a,b)=>cb.status&&cb.status(`جارٍ تحميل نموذج القرآن (مرة واحدة فقط)… ${(a/1e6).toFixed(0)} / ${(b/1e6).toFixed(0)} م.ب`))}
-    if(live!==id)return;await mic();if(live!==id){stopMic();return}cb.started&&cb.started();await loop(id,cb)}
-   catch(e){if(live===id){live=0;stopMic();cb.fail&&cb.fail(String(e&&e.message||e))}}})()},
  stop(){live=0;stopMic()},
  /* forget everything heard so far (the app's own voice: announcements, the sheikh); a pass already running is thrown away */
  skip(){SEG=N;GEN++}
